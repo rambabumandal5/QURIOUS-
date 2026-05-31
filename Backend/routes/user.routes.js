@@ -7,6 +7,7 @@ import {
   getAllUsers,
   uploadProfile,
   requestVerification,
+  getMyFollowing
 } from "../controllers/user.controller.js";
 import { verifyJWT } from "../Middlewares/auth.middleware.js";
 import { upload } from "../Middlewares/multer.js";
@@ -43,5 +44,6 @@ Userrouter.post(
   upload.single("document"),
   requestVerification,
 );
+Userrouter.get("/following", verifyJWT, getMyFollowing);
 
 export default Userrouter;

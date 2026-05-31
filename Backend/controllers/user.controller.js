@@ -327,6 +327,35 @@ export const requestVerification = async (req, res) => {
     });
   }
 };
+export const getMyFollowing = async (req, res) => {
+  try {
+    const userId = req.userId; // Uses the same req.userId your other routes use
+
+    if (!userId) {
+      return res.status(401).json({ message: "Unauthorized request" });
+    }
+
+    // Find the logged-in user and populate their 'following' array with details
+    const userExists = await User.findById(userId).populate({
+      path: "following",
+      select: "_id name userName profileUrl", // Pull only what the chat list needs
+    });
+
+    if (!userExists) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    return res.status(200).json({
+      message: "Following list retrieved successfully",
+      following: userExists.following, // Sends the array of real user objects
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Something went wrong in getMyFollowing function",
+      error: error.message,
+    });
+  }
+};
 export default {
   userSignUp,
   userSignIn,
@@ -336,4 +365,5 @@ export default {
   uploadProfile,
   getMyPosts,
   requestVerification,
+  getMyFollowing
 };

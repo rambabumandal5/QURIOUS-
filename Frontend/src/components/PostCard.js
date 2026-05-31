@@ -25,7 +25,6 @@ const formatSocialDate = (dateInput) => {
   return posted.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 
-// 🔥 Added onVote to props to fix disconnected state update
 export default function PostCard({ post, disableProfileClick = false, onOpenComments, onPostDeleted, onVote }) {
   const navigation = useNavigation();
   const { user: currentUser } = useContext(AuthContext);
@@ -51,8 +50,13 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
 
   const authorName = post.anonymous ? 'Anonymous' : (post.user?.name || 'Unknown User');
   const authorHandle = post.anonymous ? '@hidden' : (post.user?.userName || 'unknown');
+
+  const defaultAvatar = post.anonymous
+    ? 'https://ui-avatars.com/api/?name=Anonymous&background=9CA3AF&color=fff&size=150'
+    : `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user?.name || 'User')}&background=0088cc&color=fff&size=150`;
+
   const profileImage = post.anonymous || !post.user?.profileUrl
-    ? 'https://via.placeholder.com/150'
+    ? defaultAvatar
     : post.user.profileUrl;
 
   const isOwner = currentUser?._id === post.user?._id;
@@ -77,6 +81,11 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
     } else {
       navigation.navigate('OtherUserProfile', { userName: post.user.userName });
     }
+  };
+
+  // 🛠️ REDIRECT ROUTE TO SINGLEPOSTSCREEN WITH TARGET POST ID
+  const handleBodyClick = () => {
+    navigation.navigate('SinglePostScreen', { postId: post._id });
   };
 
   const handleOptions = () => {
@@ -117,15 +126,11 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
 
   const handleVote = async (isUpvote) => {
     if (!currentUser) return;
-    
-    // 🔥 FIX: If the parent (like HomeScreen) wants to handle the vote state optimistically, 
-    // let it do the work! This prevents local state and global state from fighting.
     if (onVote) {
       onVote(isUpvote);
       return;
     }
 
-    // Backup: Handle locally if used in a screen that doesn't pass `onVote`
     const userId = currentUser._id;
     let newLikes = [...likes];
     let newDislikes = [...dislikes];
@@ -172,8 +177,6 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
           <View>
             <View style={styles.titleInfoRow}>
               <Text style={styles.name} numberOfLines={1}>{authorName}</Text>
-              
-              {/* 🔥 MODIFICATION: Verified & Unverified Badges for Feed */}
               {!post.anonymous && post.user?.verified ? (
                 <View style={styles.verifiedBadgeFeed}>
                   <Ionicons name="checkmark-circle" size={10} color="#fff" />
@@ -185,41 +188,45 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
                   <Text style={styles.unverifiedTextFeed}>Unverified</Text>
                 </View>
               ) : null}
-
               <Text style={styles.dotDivider}>•</Text>
               <Text style={styles.timestamp}>{formatSocialDate(post.createdAt)}</Text>
             </View>
             <Text style={styles.handle}>@{authorHandle}</Text>
           </View>
         </TouchableOpacity>
-        
         <View style={styles.rightHeader}>
           <View style={[styles.categoryBadge, { backgroundColor: badgeColors.bg }]}>
             <Text style={[styles.categoryText, { color: badgeColors.text }]}>
               {post.category || 'Social'}
             </Text>
           </View>
-
           <TouchableOpacity onPress={handleOptions} style={styles.optionsBtn}>
             <Ionicons name="ellipsis-vertical" size={18} color="#9CA3AF" />
           </TouchableOpacity>
         </View>
       </View>
 
-      <View style={styles.contentContainer}>
-        <Text style={styles.title}>{post.title}</Text>
-        <Text style={styles.content}>{post.content}</Text>
-      </View>
-
-      {post.imageUrl ? (
-        <Image source={{ uri: post.imageUrl }} style={styles.postImage} resizeMode="cover" />
-      ) : null}
+      {/* 🛠️ FIXED: Content body & post image are now wrapped in a high-response touch container */}
+      <TouchableOpacity 
+        onPress={handleBodyClick} 
+        activeOpacity={0.8}
+        style={styles.bodyTouchable}
+      >
+        <View style={styles.contentContainer}>
+          <Text style={styles.title}>{post.title}</Text>
+          <Text style={styles.content}>{post.content}</Text>
+        </View>
+        {post.imageUrl ? (
+          <Image source={{ uri: post.imageUrl }} style={styles.postImage} resizeMode="cover" />
+        ) : null}
+      </TouchableOpacity>
 
       <View style={styles.actionRow}>
-        
         <TouchableOpacity 
           style={[styles.pillButton, voteState === 'like' && styles.activeLikePill]} 
           onPress={() => handleVote(true)} 
+          hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+          activeOpacity={0.6}
         >
           <Ionicons 
             name={voteState === 'like' ? "arrow-up-circle" : "arrow-up-circle-outline"} 
@@ -227,13 +234,15 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
             color={voteState === 'like' ? "#0088cc" : "#4B5563"} 
           />
           <Text style={[styles.pillText, voteState === 'like' && styles.activeLikeText]}>
-             {likesCount}
+            {likesCount}
           </Text>
         </TouchableOpacity>
-
+        
         <TouchableOpacity 
           style={[styles.pillButton, voteState === 'dislike' && styles.activeDislikePill]} 
           onPress={() => handleVote(false)} 
+          hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+          activeOpacity={0.6}
         >
           <Ionicons 
             name={voteState === 'dislike' ? "arrow-down-circle" : "arrow-down-circle-outline"} 
@@ -241,15 +250,19 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
             color={voteState === 'dislike' ? "#EF4444" : "#4B5563"} 
           />
           <Text style={[styles.pillText, voteState === 'dislike' && styles.activeDislikeText]}>
-             {dislikesCount}
+            {dislikesCount}
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.pillButton} onPress={onOpenComments}>
+        <TouchableOpacity 
+          style={styles.pillButton} 
+          onPress={onOpenComments}
+          hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+          activeOpacity={0.6}
+        >
           <Ionicons name="chatbubble-ellipses-outline" size={18} color="#4B5563" />
           <Text style={styles.pillText}>{totalComments}</Text>
         </TouchableOpacity>
-        
       </View>
     </View>
   );
@@ -263,21 +276,17 @@ const styles = StyleSheet.create({
   authorInfo: { flexDirection: 'row', alignItems: 'center' },
   avatar: { width: 42, height: 42, borderRadius: 21, marginRight: 12, backgroundColor: '#f3f4f6' },
   titleInfoRow: { flexDirection: 'row', alignItems: 'center' },
-  name: { fontSize: 15, fontWeight: '700', color: '#111827', maxWidth: 100 }, // Slightly reduced to fit the badge cleanly
-  
-  // 🔥 MODIFICATION: Styles for the feed badges
+  name: { fontSize: 15, fontWeight: '700', color: '#111827', maxWidth: 100 }, 
   verifiedBadgeFeed: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0088cc', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 6, marginLeft: 6 },
   verifiedTextFeed: { color: '#fff', fontSize: 9, fontWeight: '700', marginLeft: 2 },
   unverifiedBadgeFeed: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f0f0', borderWidth: 1, borderColor: '#e0e0e0', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, marginLeft: 6 },
   unverifiedTextFeed: { color: '#7f8c8d', fontSize: 9, fontWeight: '600', marginLeft: 2 },
-  
   dotDivider: { fontSize: 14, color: '#6B7280', marginHorizontal: 6 },
   timestamp: { fontSize: 13, color: '#6B7280', fontWeight: '400' },
   handle: { fontSize: 13, color: '#6B7280', marginTop: 1 },
-  
   categoryBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   categoryText: { fontSize: 12, fontWeight: '700' },
-  
+  bodyTouchable: { width: '100%' },
   contentContainer: { paddingHorizontal: 16, marginBottom: 12 },
   title: { fontSize: 17, fontWeight: '700', color: '#111827', marginBottom: 4 },
   content: { fontSize: 14.5, color: '#374151', lineHeight: 21 },

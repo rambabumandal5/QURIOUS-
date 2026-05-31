@@ -138,43 +138,27 @@ export const editComment = async (req, res) => {
 
 export const deleteComment = async (req, res) => {
   try {
-    const { userId } = req;
     const { commentId } = req.params;
     
-    const requestingUser = await User.findById(userId).select("accountType");
-    
-    if (!requestingUser) {
-      return res.status(404).json({ message: "User executing deletion not found" });
+    // Instead of findByIdAndDelete or nullifying the user:
+    const updatedComment = await Comment.findOneAndUpdate(
+      { _id: commentId, user: req.userId }, // Ensure they own the comment
+      { 
+        content: "This comment was deleted.", // Update the text
+        // Do NOT touch or remove the 'user' field
+      },
+      { new: true }
+    );
+
+    if (!updatedComment) {
+      return res.status(404).json({ message: "Comment not found or unauthorized" });
     }
 
-    let softDeletedComment;
-
-    if (requestingUser.accountType === "admin") {
-      softDeletedComment = await Comment.findByIdAndUpdate(
-        commentId,
-        { content: "[Deleted by Admin]" },
-        { new: true }
-      );
-    } else {
-      softDeletedComment = await Comment.findOneAndUpdate(
-        { _id: commentId, user: userId },
-        { content: "[Deleted]" },
-        { new: true }
-      );
-    }
-
-    if (!softDeletedComment) {
-      return res.status(404).json({ message: "Comment doesn't exist or you are not authorized" });
-    }
-    
-    return res.status(200).json({
+    return res.status(200).json({ 
       message: "Comment deleted successfully",
-      comment: softDeletedComment,
+      comment: updatedComment
     });
   } catch (error) {
-    return res.status(500).json({
-      message: "Something went wrong in comment delete controller",
-      error: error.message,
-    });
+    return res.status(500).json({ message: "Error deleting comment", error: error.message });
   }
 };

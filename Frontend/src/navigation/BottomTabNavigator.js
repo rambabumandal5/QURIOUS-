@@ -8,14 +8,17 @@ import { Ionicons } from '@expo/vector-icons';
 import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import EditProfileScreen from '../screens/EditProfileScreen';
-import NotificationScreen from '../screens/NotificationScreen';
 import CreateScreen from '../screens/CreateScreen'; 
 import OtherUserProfileScreen from '../screens/OtherUserProfileScreen'; 
-// 1. IMPORT YOUR NEW SCREEN HERE
 import SinglePostScreen from '../screens/singlePostScreen'; 
+
+// 🔥 IMPORT YOUR MESSAGING SCREENS FOR TAB DIRECT ACCESS
+import ChatListScreen from '../screens/ChatListScreen';
+import ChatScreen from '../screens/ChatScreen';
 
 const Tab = createBottomTabNavigator();
 const ProfileStack = createStackNavigator();
+const MessageStack = createStackNavigator(); // 🔥 Stack for message navigation context
 const RootStack = createStackNavigator(); 
 
 function ProfileStackNavigator() {
@@ -24,6 +27,16 @@ function ProfileStackNavigator() {
       <ProfileStack.Screen name="ProfileMain" component={ProfileScreen} />
       <ProfileStack.Screen name="EditProfile" component={EditProfileScreen} />
     </ProfileStack.Navigator>
+  );
+}
+
+// 🔥 Message Stack so navigating between List and Screen maintains deep nesting context
+function MessageStackNavigator() {
+  return (
+    <MessageStack.Navigator screenOptions={{ headerShown: false }}>
+      <MessageStack.Screen name="ChatList" component={ChatListScreen} />
+      <MessageStack.Screen name="ChatScreen" component={ChatScreen} />
+    </MessageStack.Navigator>
   );
 }
 
@@ -44,9 +57,9 @@ const PaytmTabButton = (props) => {
     }).start();
   }, [focused, animationValue]);
 
-  // FIX: Changed back to. It must have a start (0) and an end (1) state.
+  // ✅ FIX: Fixed range values to shift between standard 0 and active 1 states smoothly
   const translateY = animationValue.interpolate({
-    inputRange:[0,0],
+    inputRange: [0, 1],
     outputRange: [0, -12], 
   });
 
@@ -105,7 +118,7 @@ function MainTabNavigator() {
 
       <Tab.Screen 
         name="MessageTab" 
-        component={NotificationScreen} 
+        component={MessageStackNavigator} // ✅ FIX: Swapped to custom Messaging flow stack 
         options={{ 
           tabBarIcon: ({ focused }) => (
             <Ionicons 
@@ -134,7 +147,6 @@ export default function BottomTabNavigator() {
         name="OtherUserProfile" 
         component={OtherUserProfileScreen} 
       />
-      {/* 2. REGISTER THE NEW SCREEN IN YOUR ROOT STACK */}
       <RootStack.Screen 
         name="SinglePostScreen" 
         component={SinglePostScreen} 

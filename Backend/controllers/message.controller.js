@@ -52,6 +52,7 @@ export const sendMessage = async (req, res) => {
   }
 };
 
+// 2. Controller to get chat history
 export const getMessages = async (req, res) => {
   try {
     const { targetUserId } = req.params;
@@ -80,6 +81,42 @@ export const getMessages = async (req, res) => {
     return res.status(500).json({
       message: "Something went wrong while fetching chat history",
       error: error.message,
+    });
+  }
+};
+
+// 🔥 3. NEW: Controller to get or create a conversation when clicking "Message" on a profile
+export const getOrCreateConversation = async (req, res) => {
+  try {
+    const currentUserId = req.user._id; 
+    const { targetUserId } = req.body;
+
+    if (!targetUserId) {
+      return res.status(400).json({ message: "Target User ID is required" });
+    }
+
+    // Check if conversation already exists between these two users
+    let conversation = await Conversation.findOne({
+      participants: { $all: [currentUserId, targetUserId] }
+    });
+
+    // If it exists, return it
+    if (conversation) {
+      return res.status(200).json(conversation);
+    }
+
+    // If it doesn't exist, create an empty one
+    const newConversation = await Conversation.create({
+      participants: [currentUserId, targetUserId]
+    });
+
+    return res.status(201).json(newConversation);
+
+  } catch (error) {
+    console.error("Error in getOrCreateConversation:", error);
+    return res.status(500).json({ 
+      message: "Internal server error",
+      error: error.message
     });
   }
 };

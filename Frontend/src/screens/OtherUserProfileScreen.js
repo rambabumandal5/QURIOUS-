@@ -22,6 +22,9 @@ export default function OtherUserProfileScreen() {
   const [isFollowing, setIsFollowing] = useState(false);
   const [followerCount, setFollowerCount] = useState(0); 
   const [followLoading, setFollowLoading] = useState(false);
+  
+  // State to manage loading indicator for the message button
+  const [isStartingChat, setIsStartingChat] = useState(false);
 
   useEffect(() => {
     if (!userName) {
@@ -93,6 +96,32 @@ export default function OtherUserProfileScreen() {
     }
   };
 
+  // Contacts backend to fetch existing conversation or establish a new room
+const handleStartChat = async () => {
+    if (!currentUser || !profileUser) return;
+    
+    setIsStartingChat(true);
+    try {
+      // 🔥 FIX: Removed the extra '/api' from the front!
+      const response = await api.post('/message/getOrCreate', {
+        targetUserId: profileUser._id
+      });
+
+      const conversationId = response.data._id;
+
+      navigation.navigate('ChatScreen', { 
+        conversationId: conversationId,
+        targetUser: profileUser 
+      });
+
+    } catch (error) {
+      console.error("Error starting conversation:", error);
+      Alert.alert("Error", "Could not start conversation. Please try again.");
+    } finally {
+      setIsStartingChat(false);
+    }
+  };
+
   const handleNavigateToPost = (postId) => {
     if (!postId) return;
     navigation.navigate('SinglePostScreen', { postId });
@@ -118,8 +147,6 @@ export default function OtherUserProfileScreen() {
         </View>
 
         <View style={styles.bioContainer}>
-          
-          {/* 🔥 NEW: Profile Name + Verification Badge Row */}
           <View style={styles.nameRow}>
             <Text style={styles.name}>{profileUser.name || 'Unknown'}</Text>
             {profileUser?.verified ? (
@@ -155,9 +182,14 @@ export default function OtherUserProfileScreen() {
           
           <TouchableOpacity 
             style={styles.actionBtnOutline}
-            onPress={() => Alert.alert("Coming Soon", "Messaging will be available soon!")}
+            onPress={handleStartChat}
+            disabled={isStartingChat}
           >
-            <Text style={styles.btnTextOutline}>Message</Text>
+            {isStartingChat ? (
+              <ActivityIndicator size="small" color="#1a1a1a" />
+            ) : (
+              <Text style={styles.btnTextOutline}>Message</Text>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -168,7 +200,7 @@ export default function OtherUserProfileScreen() {
         </View>
       </View>
     );
-  }, [profileUser, userPosts.length, isFollowing, followLoading, followerCount]);
+  }, [profileUser, userPosts.length, isFollowing, followLoading, followerCount, isStartingChat]);
 
   if (loading) {
     return (
@@ -233,15 +265,12 @@ const styles = StyleSheet.create({
   statNumber: { fontSize: 20, fontWeight: 'bold', color: '#1a1a1a' },
   statLabel: { fontSize: 14, color: '#666', marginTop: 2 },
   bioContainer: { marginTop: 15, paddingHorizontal: 5 },
-  
-  // 🔥 NEW: Verification Badge Styles
   nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 2 },
   name: { fontSize: 18, fontWeight: 'bold', color: '#1a1a1a' },
   verifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0088cc', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
   verifiedText: { color: '#fff', fontSize: 10, fontWeight: '700' },
   unverifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f0f0', borderWidth: 1, borderColor: '#e0e0e0', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
   unverifiedText: { color: '#7f8c8d', fontSize: 10, fontWeight: '600' },
-
   bio: { fontSize: 15, color: '#444', lineHeight: 20, marginTop: 4 },
   buttonRow: { flexDirection: 'row', marginTop: 20, gap: 10 },
   actionBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },

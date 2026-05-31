@@ -26,7 +26,6 @@ export default function LoginScreen({ navigation }) {
       await login(email, password);
     } catch (error) {
       console.log("Login Error:", error.response || error.message);
-      // Grabs the exact error your friend wrote in the backend
       const backendMessage = error.response?.data?.message || error.response?.data?.error || "Invalid credentials. Please try again.";
       Alert.alert("Login Failed", backendMessage);
     } finally {
@@ -53,9 +52,10 @@ export default function LoginScreen({ navigation }) {
               <Text style={styles.label}>Username or Email</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons name="mail-outline" size={20} color="#6B7280" style={styles.icon} />
+                {/* 🛠️ FIXED: Placeholder shortened to just name@example.com */}
                 <TextInput
                   style={styles.input}
-                  placeholder="name@example.com or @username"
+                  placeholder="name@example.com"
                   placeholderTextColor="#9CA3AF"
                   keyboardType="email-address"
                   autoCapitalize="none"

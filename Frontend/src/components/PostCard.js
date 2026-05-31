@@ -25,7 +25,8 @@ const formatSocialDate = (dateInput) => {
   return posted.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 
-export default function PostCard({ post, disableProfileClick = false, onOpenComments, onPostDeleted }) {
+// 🔥 Added onVote to props to fix disconnected state update
+export default function PostCard({ post, disableProfileClick = false, onOpenComments, onPostDeleted, onVote }) {
   const navigation = useNavigation();
   const { user: currentUser } = useContext(AuthContext);
 
@@ -37,12 +38,10 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
     setDislikes(post.dislikes || []);
   }, [post]);
   
-  // Helper function to safely check arrays whether they contain strings OR objects
   const isUserInArray = (arr, userId) => {
     return arr.some(item => item === userId || item?._id === userId);
   };
 
-  // Calculate states dynamically using the safe helper
   const voteState = isUserInArray(likes, currentUser?._id) 
     ? 'like' 
     : (isUserInArray(dislikes, currentUser?._id) ? 'dislike' : null);
@@ -119,11 +118,18 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
   const handleVote = async (isUpvote) => {
     if (!currentUser) return;
     
+    // 🔥 FIX: If the parent (like HomeScreen) wants to handle the vote state optimistically, 
+    // let it do the work! This prevents local state and global state from fighting.
+    if (onVote) {
+      onVote(isUpvote);
+      return;
+    }
+
+    // Backup: Handle locally if used in a screen that doesn't pass `onVote`
     const userId = currentUser._id;
     let newLikes = [...likes];
     let newDislikes = [...dislikes];
 
-    // Safely filter out the user regardless of whether the state holds objects or strings
     if (isUpvote) {
       if (voteState === 'like') {
         newLikes = newLikes.filter(item => (item?._id || item) !== userId); 
@@ -144,7 +150,6 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
     setDislikes(newDislikes);
 
     try {
-      // 🔥 FIX: Replaced 'action' with 'isLike' to match your Mongoose schema
       await api.post(`/vote/toggleVote/Post/${post._id}`, { 
         isLike: isUpvote 
       });
@@ -167,6 +172,20 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
           <View>
             <View style={styles.titleInfoRow}>
               <Text style={styles.name} numberOfLines={1}>{authorName}</Text>
+              
+              {/* 🔥 MODIFICATION: Verified & Unverified Badges for Feed */}
+              {!post.anonymous && post.user?.verified ? (
+                <View style={styles.verifiedBadgeFeed}>
+                  <Ionicons name="checkmark-circle" size={10} color="#fff" />
+                  <Text style={styles.verifiedTextFeed}>Verified</Text>
+                </View>
+              ) : !post.anonymous && post.user ? (
+                <View style={styles.unverifiedBadgeFeed}>
+                  <Ionicons name="alert-circle-outline" size={10} color="#7f8c8d" />
+                  <Text style={styles.unverifiedTextFeed}>Unverified</Text>
+                </View>
+              ) : null}
+
               <Text style={styles.dotDivider}>•</Text>
               <Text style={styles.timestamp}>{formatSocialDate(post.createdAt)}</Text>
             </View>
@@ -244,7 +263,14 @@ const styles = StyleSheet.create({
   authorInfo: { flexDirection: 'row', alignItems: 'center' },
   avatar: { width: 42, height: 42, borderRadius: 21, marginRight: 12, backgroundColor: '#f3f4f6' },
   titleInfoRow: { flexDirection: 'row', alignItems: 'center' },
-  name: { fontSize: 15, fontWeight: '700', color: '#111827', maxWidth: 140 },
+  name: { fontSize: 15, fontWeight: '700', color: '#111827', maxWidth: 100 }, // Slightly reduced to fit the badge cleanly
+  
+  // 🔥 MODIFICATION: Styles for the feed badges
+  verifiedBadgeFeed: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0088cc', paddingHorizontal: 4, paddingVertical: 2, borderRadius: 6, marginLeft: 6 },
+  verifiedTextFeed: { color: '#fff', fontSize: 9, fontWeight: '700', marginLeft: 2 },
+  unverifiedBadgeFeed: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f0f0', borderWidth: 1, borderColor: '#e0e0e0', paddingHorizontal: 4, paddingVertical: 1, borderRadius: 6, marginLeft: 6 },
+  unverifiedTextFeed: { color: '#7f8c8d', fontSize: 9, fontWeight: '600', marginLeft: 2 },
+  
   dotDivider: { fontSize: 14, color: '#6B7280', marginHorizontal: 6 },
   timestamp: { fontSize: 13, color: '#6B7280', fontWeight: '400' },
   handle: { fontSize: 13, color: '#6B7280', marginTop: 1 },

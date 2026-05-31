@@ -6,7 +6,6 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import api from '../services/api';
 import PostCard from '../components/PostCard';
 
-// 1. Import AuthContext to get the logged-in user's ID
 import { AuthContext } from '../context/AuthContext';
 
 export default function OtherUserProfileScreen() {
@@ -14,8 +13,6 @@ export default function OtherUserProfileScreen() {
   const route = useRoute();
   
   const { userName } = route.params || {};
-
-  // 2. Extract the current logged-in user
   const { user: currentUser } = useContext(AuthContext);
 
   const [profileUser, setProfileUser] = useState(null);
@@ -48,7 +45,6 @@ export default function OtherUserProfileScreen() {
         
         setFollowerCount(fetchedUser.followers?.length || 0);
 
-        // 3. THE FIX: Check if the current user is already in the followers list
         if (currentUser && currentUser._id && fetchedUser.followers) {
           const alreadyFollowing = fetchedUser.followers.includes(currentUser._id);
           setIsFollowing(alreadyFollowing);
@@ -64,7 +60,7 @@ export default function OtherUserProfileScreen() {
     };
     
     fetchUserAndPosts();
-  }, [userName, currentUser, navigation]); // Added currentUser to dependencies
+  }, [userName, currentUser, navigation]); 
 
   const handleFollowToggle = async () => {
     if (!profileUser?._id) return;
@@ -97,7 +93,6 @@ export default function OtherUserProfileScreen() {
     }
   };
 
-  // 🔥 NEW: Function to navigate to the single post screen
   const handleNavigateToPost = (postId) => {
     if (!postId) return;
     navigation.navigate('SinglePostScreen', { postId });
@@ -123,7 +118,23 @@ export default function OtherUserProfileScreen() {
         </View>
 
         <View style={styles.bioContainer}>
-          <Text style={styles.name}>{profileUser.name || 'Unknown'}</Text>
+          
+          {/* 🔥 NEW: Profile Name + Verification Badge Row */}
+          <View style={styles.nameRow}>
+            <Text style={styles.name}>{profileUser.name || 'Unknown'}</Text>
+            {profileUser?.verified ? (
+              <View style={styles.verifiedBadge}>
+                <Ionicons name="checkmark-circle" size={14} color="#fff" />
+                <Text style={styles.verifiedText}>Verified</Text>
+              </View>
+            ) : (
+              <View style={styles.unverifiedBadge}>
+                <Ionicons name="alert-circle-outline" size={12} color="#7f8c8d" />
+                <Text style={styles.unverifiedText}>Unverified</Text>
+              </View>
+            )}
+          </View>
+          
           <Text style={styles.bio}>{profileUser.profession || ''}</Text>
         </View>
         
@@ -184,7 +195,6 @@ export default function OtherUserProfileScreen() {
         keyExtractor={(item) => item._id}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={renderHeader}
-        // 🔥 FIX: Wrapped PostCard in TouchableOpacity and added navigation
         renderItem={({ item }) => (
           <TouchableOpacity 
             activeOpacity={0.9} 
@@ -223,8 +233,16 @@ const styles = StyleSheet.create({
   statNumber: { fontSize: 20, fontWeight: 'bold', color: '#1a1a1a' },
   statLabel: { fontSize: 14, color: '#666', marginTop: 2 },
   bioContainer: { marginTop: 15, paddingHorizontal: 5 },
-  name: { fontSize: 16, fontWeight: 'bold', color: '#1a1a1a', marginBottom: 4 },
-  bio: { fontSize: 15, color: '#444', lineHeight: 20 },
+  
+  // 🔥 NEW: Verification Badge Styles
+  nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 2 },
+  name: { fontSize: 18, fontWeight: 'bold', color: '#1a1a1a' },
+  verifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0088cc', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
+  verifiedText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  unverifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f0f0', borderWidth: 1, borderColor: '#e0e0e0', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
+  unverifiedText: { color: '#7f8c8d', fontSize: 10, fontWeight: '600' },
+
+  bio: { fontSize: 15, color: '#444', lineHeight: 20, marginTop: 4 },
   buttonRow: { flexDirection: 'row', marginTop: 20, gap: 10 },
   actionBtn: { flex: 1, paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   followBtn: { backgroundColor: '#0088cc' },

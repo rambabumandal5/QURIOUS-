@@ -23,8 +23,6 @@ export default function ProfileScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('posts'); 
 
-  // No local edit modal state needed as we navigate to EditProfileScreen
-
   useFocusEffect(
     useCallback(() => {
       fetchUserData();
@@ -71,9 +69,6 @@ export default function ProfileScreen({ navigation }) {
     ]);
   };
 
-  // Navigation and post actions
-
-  // 🔥 NEW: Universal navigation function for both Posts and Comments
   const handleNavigateToPost = (postId) => {
     if (!postId) {
       Alert.alert("Unavailable", "This post could not be found or has been deleted.");
@@ -82,7 +77,6 @@ export default function ProfileScreen({ navigation }) {
     navigation.navigate('SinglePostScreen', { postId });
   };
 
-  // 🔥 NEW: Render function for Posts to make the entire card clickable
   const renderPostItem = ({ item }) => (
     <TouchableOpacity
       activeOpacity={0.9}
@@ -91,7 +85,7 @@ export default function ProfileScreen({ navigation }) {
       <PostCard 
         post={item} 
         disableProfileClick={true} 
-        onOpenComments={() => handleNavigateToPost(item._id)} // Also route if they hit the comment icon specifically
+        onOpenComments={() => handleNavigateToPost(item._id)} 
       />
     </TouchableOpacity>
   );
@@ -105,7 +99,7 @@ export default function ProfileScreen({ navigation }) {
       <TouchableOpacity 
         style={styles.commentCard} 
         activeOpacity={0.7}
-        onPress={() => handleNavigateToPost(item.post?._id)} // <-- Updated to use universal handler
+        onPress={() => handleNavigateToPost(item.post?._id)} 
       >
         <View style={styles.commentHeader}>
           <Ionicons name="chatbubble-outline" size={14} color="#6B7280" style={styles.commentIcon} />
@@ -144,7 +138,23 @@ export default function ProfileScreen({ navigation }) {
         <View style={styles.profileInfoContainer}>
           <Image source={{ uri: displayAvatar }} style={styles.profileAvatar} />
           <View style={styles.profileTextContainer}>
-            <Text style={styles.profileName}>{localProfile?.name || 'User'}</Text>
+            
+            {/* 🔥 NEW: Profile Name + Verification Badge Row */}
+            <View style={styles.nameRow}>
+              <Text style={styles.profileName}>{localProfile?.name || 'User'}</Text>
+              {localProfile?.verified ? (
+                <View style={styles.verifiedBadge}>
+                  <Ionicons name="checkmark-circle" size={14} color="#fff" />
+                  <Text style={styles.verifiedText}>Verified</Text>
+                </View>
+              ) : (
+                <View style={styles.unverifiedBadge}>
+                  <Ionicons name="alert-circle-outline" size={12} color="#7f8c8d" />
+                  <Text style={styles.unverifiedText}>Unverified</Text>
+                </View>
+              )}
+            </View>
+
             <Text style={styles.profileHandle}>@{localProfile?.userName || 'username'}</Text>
             {localProfile?.profession ? (
               <View style={styles.professionBadge}>
@@ -201,7 +211,6 @@ export default function ProfileScreen({ navigation }) {
         <FlatList
           data={activeTab === 'posts' ? myPosts : myComments}
           keyExtractor={(item) => item._id}
-          // 🔥 FIX: Render the newly wrapped clickable post component
           renderItem={activeTab === 'posts' ? renderPostItem : renderCommentItem}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.feedScrollPadding}
@@ -216,8 +225,6 @@ export default function ProfileScreen({ navigation }) {
           }
         />
       )}
-
-      {/* Edit Profile Modal removed as we navigate to EditProfile screen */}
     </SafeAreaView>
   );
 }
@@ -237,7 +244,15 @@ const styles = StyleSheet.create({
   profileInfoContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   profileAvatar: { width: 74, height: 74, borderRadius: 37, backgroundColor: '#E5E7EB', marginRight: 15 },
   profileTextContainer: { flex: 1 },
+  
+  // 🔥 NEW: Verification Badge Styles
+  nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 2 },
   profileName: { fontSize: 20, fontWeight: '700', color: '#111827' },
+  verifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0088cc', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
+  verifiedText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  unverifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f0f0', borderWidth: 1, borderColor: '#e0e0e0', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
+  unverifiedText: { color: '#7f8c8d', fontSize: 10, fontWeight: '600' },
+  
   profileHandle: { fontSize: 15, color: '#6B7280', marginBottom: 6 },
   professionBadge: { alignSelf: 'flex-start', backgroundColor: '#E0F2FE', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   professionText: { color: '#0284C7', fontSize: 12, fontWeight: '700' },
@@ -264,77 +279,18 @@ const styles = StyleSheet.create({
   emptyContainer: { alignItems: 'center', marginTop: 60, paddingHorizontal: 20 },
   emptyText: { fontSize: 16, color: '#9CA3AF', marginTop: 15, textAlign: 'center', fontWeight: '500' },
 
-  // --- REDESIGNED COMMENT CARD STYLES ---
+  // Comment Card Styles
   commentCard: { 
-    backgroundColor: '#fff', 
-    padding: 16, 
-    marginHorizontal: 16, 
-    marginTop: 12, 
-    borderRadius: 16, 
-    borderWidth: 1, 
-    borderColor: '#F3F4F6', 
-    shadowColor: '#000', 
-    shadowOffset: { width: 0, height: 2 }, 
-    shadowOpacity: 0.04, 
-    shadowRadius: 4, 
-    elevation: 2 
+    backgroundColor: '#fff', padding: 16, marginHorizontal: 16, marginTop: 12, borderRadius: 16, 
+    borderWidth: 1, borderColor: '#F3F4F6', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, 
+    shadowOpacity: 0.04, shadowRadius: 4, elevation: 2 
   },
-  commentHeader: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    marginBottom: 10 
-  },
-  commentIcon: { 
-    marginRight: 6,
-    marginTop: 1
-  },
-  commentMetaText: { 
-    fontSize: 13, 
-    color: '#6B7280', 
-    fontWeight: '500' 
-  },
-  commentDate: {
-    fontSize: 12,
-    color: '#9CA3AF',
-  },
-  referencedPostBox: { 
-    borderLeftWidth: 3, 
-    borderLeftColor: '#0088cc', 
-    paddingLeft: 12, 
-    marginBottom: 12,
-    paddingVertical: 2
-  },
-  commentPostTitle: { 
-    fontSize: 14, 
-    color: '#4B5563', 
-    fontWeight: '600',
-    fontStyle: 'italic'
-  },
-  commentBody: { 
-    marginTop: 2 
-  },
-  commentText: { 
-    fontSize: 15, 
-    color: '#111827', 
-    lineHeight: 22 
-  },
-
-  // Modal Styles
-  modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
-  modalContent: { backgroundColor: '#fff', height: '88%', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 20, paddingTop: 20 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  modalTitle: { fontSize: 22, fontWeight: '800', color: '#111827' },
-  modalScroll: { paddingBottom: 40 },
-  
-  imageEditContainer: { alignSelf: 'center', position: 'relative', marginBottom: 25, marginTop: 10 },
-  editAvatar: { width: 110, height: 110, borderRadius: 55, backgroundColor: '#E5E7EB' },
-  changePhotoBtn: { position: 'absolute', bottom: 0, right: 0, backgroundColor: '#0088cc', width: 38, height: 38, borderRadius: 19, justifyContent: 'center', alignItems: 'center', borderWidth: 3, borderColor: '#fff' },
-  
-  divider: { height: 1, backgroundColor: '#E5E7EB', marginVertical: 25 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 15 },
-  inputLabel: { fontSize: 13, fontWeight: '600', color: '#6B7280', marginBottom: 6 },
-  input: { backgroundColor: '#F9FAFB', borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 12, paddingHorizontal: 15, paddingVertical: 14, fontSize: 15, color: '#111827', marginBottom: 16 },
-  
-  saveBtn: { backgroundColor: '#0088cc', paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginTop: 10, shadowColor: '#0088cc', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8, elevation: 4 },
-  saveBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' }
+  commentHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
+  commentIcon: { marginRight: 6, marginTop: 1 },
+  commentMetaText: { fontSize: 13, color: '#6B7280', fontWeight: '500' },
+  commentDate: { fontSize: 12, color: '#9CA3AF' },
+  referencedPostBox: { borderLeftWidth: 3, borderLeftColor: '#0088cc', paddingLeft: 12, marginBottom: 12, paddingVertical: 2 },
+  commentPostTitle: { fontSize: 14, color: '#4B5563', fontWeight: '600', fontStyle: 'italic' },
+  commentBody: { marginTop: 2 },
+  commentText: { fontSize: 15, color: '#111827', lineHeight: 22 },
 });

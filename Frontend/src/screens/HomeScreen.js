@@ -19,7 +19,6 @@ export default function HomeScreen({ navigation }) {
   const [activePostId, setActivePostId] = useState(null);
   const [isCommentModalVisible, setCommentModalVisible] = useState(false);
 
-  // currentUser extraction used for validating headers & processing data interactions cleanly
   const { user: currentUser } = useContext(AuthContext);
 
   const fetchPosts = async () => {
@@ -28,7 +27,6 @@ export default function HomeScreen({ navigation }) {
       setPosts(response.data.posts || []);
     } catch (error) {
       console.error("Error fetching posts:", error);
-      // Fallback response parsing protecting view modules from sudden empty server rendering anomalies
       if (error.response && error.response.status === 401) {
         console.warn("Unauthorized API call. Verification token missing or expired.");
       }
@@ -48,7 +46,6 @@ export default function HomeScreen({ navigation }) {
     fetchPosts();
   };
 
-  // Optimistic core array recalculation engine mapping array fields cleanly
   const handleVote = async (postId, isLikeRequested) => {
     const currentUserId = currentUser?._id;
     if (!currentUserId) return;
@@ -93,7 +90,7 @@ export default function HomeScreen({ navigation }) {
       await api.post(`/vote/toggleVote/Post/${postId}`, { isLike: isLikeRequested });
     } catch (error) {
       console.error("Voting submission failed:", error);
-      setPosts(previousPosts);
+      setPosts(previousPosts); // Revert optimistic update on failure
     }
   };
 
@@ -115,15 +112,6 @@ export default function HomeScreen({ navigation }) {
         onMenuPress={() => setIsDrawerVisible(true)} 
         onCreatePress={() => navigation.navigate('CreateScreen')}
       />
-      
-      <CustomDrawer 
-        visible={isDrawerVisible} 
-        onClose={() => setIsDrawerVisible(false)} 
-        onSelectCategory={(category) => {
-          setActiveCategory(category);
-          setIsDrawerVisible(false);
-        }}
-      />
 
       {loading ? (
         <View style={styles.center}>
@@ -133,6 +121,7 @@ export default function HomeScreen({ navigation }) {
         <FlatList
           data={posts}
           keyExtractor={(item) => item._id}
+          keyboardShouldPersistTaps="handled" 
           renderItem={({ item }) => (
             <PostCard 
               post={item} 
@@ -159,6 +148,16 @@ export default function HomeScreen({ navigation }) {
         />
       )}
 
+      {/* Moved down here so invisible layers don't overlap the FlatList */}
+      <CustomDrawer 
+        visible={isDrawerVisible} 
+        onClose={() => setIsDrawerVisible(false)} 
+        onSelectCategory={(category) => {
+          setActiveCategory(category);
+          setIsDrawerVisible(false);
+        }}
+      />
+
       <CommentModal 
         visible={isCommentModalVisible} 
         onClose={() => setCommentModalVisible(false)} 
@@ -173,5 +172,5 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8f9fa' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 50 },
   emptyText: { fontSize: 16, color: '#888', fontWeight: '500' },
-  listPadding: { paddingBottom: 95 } // Keeps content safely scrolled away from overlapping absolute navigators
+  listPadding: { paddingBottom: 95, paddingTop: 15 } // Added paddingTop to fix first item overlap
 });

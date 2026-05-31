@@ -16,7 +16,7 @@ export default function ProfileScreen({ navigation }) {
   const { user, logout, updateUserContext } = useContext(AuthContext);
   
   // Data State
-  const [localProfile, setLocalProfile] = useState(user); // 🔥 FIX: Local state for immediate UI updates
+  const [localProfile, setLocalProfile] = useState(user);
   const [myPosts, setMyPosts] = useState([]);
   const [myComments, setMyComments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -51,7 +51,7 @@ export default function ProfileScreen({ navigation }) {
 
       const fetchedProfile = profileRes.data?.profile;
       if (fetchedProfile) {
-        setLocalProfile(fetchedProfile); // 🔥 FIX: Update local state to instantly refresh followers count
+        setLocalProfile(fetchedProfile); 
         
         if (updateUserContext) {
           updateUserContext(fetchedProfile);
@@ -82,12 +82,12 @@ export default function ProfileScreen({ navigation }) {
     let result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'], 
       allowsEditing: true,
-      aspect: [1, 1],
+      aspect:0,
       quality: 0.8,
     });
 
     if (!result.canceled && result.assets && result.assets.length > 0) {
-      setNewProfileImage(result.assets[0].uri);
+      setNewProfileImage(result.assets.uri);
     }
   };
 
@@ -111,7 +111,7 @@ export default function ProfileScreen({ navigation }) {
       if (newProfileImage) {
         let filename = newProfileImage.split('/').pop();
         let match = /\.(\w+)$/.exec(filename);
-        let type = match ? `image/${match[1]}` : `image/jpeg`;
+        let type = match ? `image/${match}` : `image/jpeg`;
         formData.append('profileImage', { uri: newProfileImage, name: filename, type });
       }
 
@@ -121,7 +121,7 @@ export default function ProfileScreen({ navigation }) {
 
       if (updateUserContext && response.data.user) {
         updateUserContext(response.data.user);
-        setLocalProfile(response.data.user); // Update local profile after edit
+        setLocalProfile(response.data.user); 
       }
 
       Alert.alert("Success", "Your profile has been updated!");
@@ -139,13 +139,28 @@ export default function ProfileScreen({ navigation }) {
     }
   };
 
-  const handleCommentPress = (postId) => {
+  // 🔥 NEW: Universal navigation function for both Posts and Comments
+  const handleNavigateToPost = (postId) => {
     if (!postId) {
-      Alert.alert("Unavailable", "The original post has been deleted.");
+      Alert.alert("Unavailable", "This post could not be found or has been deleted.");
       return;
     }
     navigation.navigate('SinglePostScreen', { postId });
   };
+
+  // 🔥 NEW: Render function for Posts to make the entire card clickable
+  const renderPostItem = ({ item }) => (
+    <TouchableOpacity
+      activeOpacity={0.9}
+      onPress={() => handleNavigateToPost(item._id)}
+    >
+      <PostCard 
+        post={item} 
+        disableProfileClick={true} 
+        onOpenComments={() => handleNavigateToPost(item._id)} // Also route if they hit the comment icon specifically
+      />
+    </TouchableOpacity>
+  );
 
   const renderCommentItem = ({ item }) => {
     const dateText = item.createdAt 
@@ -156,7 +171,7 @@ export default function ProfileScreen({ navigation }) {
       <TouchableOpacity 
         style={styles.commentCard} 
         activeOpacity={0.7}
-        onPress={() => handleCommentPress(item.post?._id)} 
+        onPress={() => handleNavigateToPost(item.post?._id)} // <-- Updated to use universal handler
       >
         <View style={styles.commentHeader}>
           <Ionicons name="chatbubble-outline" size={14} color="#6B7280" style={styles.commentIcon} />
@@ -252,7 +267,8 @@ export default function ProfileScreen({ navigation }) {
         <FlatList
           data={activeTab === 'posts' ? myPosts : myComments}
           keyExtractor={(item) => item._id}
-          renderItem={activeTab === 'posts' ? ({ item }) => <PostCard post={item} disableProfileClick={true} /> : renderCommentItem}
+          // 🔥 FIX: Render the newly wrapped clickable post component
+          renderItem={activeTab === 'posts' ? renderPostItem : renderCommentItem}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.feedScrollPadding}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#0088cc" />}

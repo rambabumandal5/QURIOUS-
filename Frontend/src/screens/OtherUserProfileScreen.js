@@ -97,6 +97,12 @@ export default function OtherUserProfileScreen() {
     }
   };
 
+  // 🔥 NEW: Function to navigate to the single post screen
+  const handleNavigateToPost = (postId) => {
+    if (!postId) return;
+    navigation.navigate('SinglePostScreen', { postId });
+  };
+
   const renderHeader = useCallback(() => {
     if (!profileUser) return null;
 
@@ -178,7 +184,19 @@ export default function OtherUserProfileScreen() {
         keyExtractor={(item) => item._id}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={renderHeader}
-        renderItem={({ item }) => <PostCard post={item} disableProfileClick={true} />}
+        // 🔥 FIX: Wrapped PostCard in TouchableOpacity and added navigation
+        renderItem={({ item }) => (
+          <TouchableOpacity 
+            activeOpacity={0.9} 
+            onPress={() => handleNavigateToPost(item._id)}
+          >
+            <PostCard 
+              post={item} 
+              disableProfileClick={true} 
+              onOpenComments={() => handleNavigateToPost(item._id)} 
+            />
+          </TouchableOpacity>
+        )}
         ListEmptyComponent={
           <View style={styles.emptyState}>
             <Ionicons name="camera-outline" size={50} color="#ccc" />

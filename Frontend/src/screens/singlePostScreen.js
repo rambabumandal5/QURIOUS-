@@ -23,6 +23,9 @@ export default function SinglePostScreen() {
   
   const [newComment, setNewComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  
+  // 🔥 NEW: State to track which comment is currently being edited
+  const [editingCommentId, setEditingCommentId] = useState(null);
 
   useEffect(() => {
     if (!postId) {
@@ -50,33 +53,87 @@ export default function SinglePostScreen() {
     fetchPostAndComments();
   }, [postId]);
 
-  // Handle posting a new comment
-  const handlePostComment = async () => {
+  // 🔥 NEW: Handle submitting a new comment OR updating an existing one
+  const handleSubmitComment = async () => {
     if (!newComment.trim()) return;
 
     setIsSubmitting(true);
     try {
-      const response = await api.post(`/comment/postComment/${postId}`, {
-        content: newComment.trim()
-      });
+      if (editingCommentId) {
+        // --- EDIT MODE ---
+        await api.put(`/comment/editComment/${postId}/${editingCommentId}`, {
+          content: newComment.trim()
+        });
 
-      const addedComment = response.data.comment || {
-        _id: Math.random().toString(), 
-        content: newComment.trim(),
-        user: user, 
-        createdAt: new Date().toISOString()
-      };
+        // Update the local state instantly
+        setComments(prev => prev.map(c => 
+          c._id === editingCommentId ? { ...c, content: newComment.trim() } : c
+        ));
+        setEditingCommentId(null);
+      } else {
+        // --- CREATE MODE ---
+        const response = await api.post(`/comment/postComment/${postId}`, {
+          content: newComment.trim()
+        });
 
-      setComments(prev => [addedComment, ...prev]);
+        const addedComment = response.data.comment || {
+          _id: Math.random().toString(), 
+          content: newComment.trim(),
+          user: user, 
+          createdAt: new Date().toISOString()
+        };
+        setComments(prev => [addedComment, ...prev]);
+      }
+
       setNewComment(""); 
       Keyboard.dismiss(); 
 
     } catch (error) {
-      console.error("Failed to post comment:", error.response?.data || error.message);
-      Alert.alert("Error", "Could not post your comment. Please try again.");
+      console.error("Failed to submit comment:", error.response?.data || error.message);
+      Alert.alert("Error", "Could not save your comment. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // 🔥 NEW: Delete Comment Logic
+  const executeDelete = async (commentId) => {
+    try {
+      await api.delete(`/comment/deleteComment/${commentId}`);
+      // Remove from local state instantly
+      setComments(prev => prev.filter(c => c._id !== commentId));
+    } catch (error) {
+      console.error("Delete failed:", error);
+      Alert.alert("Error", "Could not delete comment.");
+    }
+  };
+
+  // 🔥 NEW: Comment Options Menu
+  const handleCommentOptions = (comment) => {
+    Alert.alert(
+      "Comment Options",
+      "What would you like to do?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Edit", 
+          onPress: () => {
+            setEditingCommentId(comment._id);
+            setNewComment(comment.content);
+          } 
+        },
+        { 
+          text: "Delete", 
+          style: "destructive", 
+          onPress: () => {
+            Alert.alert("Delete Comment", "Are you sure you want to delete this?", [
+              { text: "Cancel", style: "cancel" },
+              { text: "Delete", style: "destructive", onPress: () => executeDelete(comment._id) }
+            ]);
+          } 
+        }
+      ]
+    );
   };
 
   // Render individual comment UI
@@ -85,15 +142,28 @@ export default function SinglePostScreen() {
     const dateText = item.createdAt 
       ? new Date(item.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) 
       : 'Just now';
+      
+    const isOwner = item.user?._id === user?._id;
 
     return (
       <View style={styles.commentRow}>
         <Image source={{ uri: avatar }} style={styles.commentAvatar} />
         <View style={styles.commentBubble}>
+          
           <View style={styles.commentHeader}>
             <Text style={styles.commentName}>{item.user?.name || item.user?.userName || 'User'}</Text>
-            <Text style={styles.commentDate}>{dateText}</Text>
+            
+            <View style={styles.commentHeaderRight}>
+              <Text style={styles.commentDate}>{dateText}</Text>
+              {/* 🔥 NEW: Show 3-dots menu only if the user owns the comment */}
+              {isOwner && (
+                <TouchableOpacity onPress={() => handleCommentOptions(item)} style={styles.optionsBtn}>
+                  <Ionicons name="ellipsis-horizontal" size={16} color="#9CA3AF" />
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
+
           <Text style={styles.commentText}>{item.content}</Text>
         </View>
       </View>
@@ -103,10 +173,6 @@ export default function SinglePostScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       
-      {/* 
-        🔥 FIX FOR ANDROID: Set behavior to 'height'. This forces the container
-        to physically shrink when the Android keyboard pops up.
-      */}
       <KeyboardAvoidingView 
         style={{ flex: 1 }} 
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -128,15 +194,11 @@ export default function SinglePostScreen() {
           </View>
         ) : post ? (
           <>
-            {/* Feed List */}
             <FlatList
               data={comments}
               keyExtractor={(item) => item._id?.toString()}
               showsVerticalScrollIndicator={false}
-              
-              // Ensures button taps inside the PostCard are registered!
               keyboardShouldPersistTaps="handled" 
-              
               ListHeaderComponent={
                 <View style={styles.postWrapper}>
                   <PostCard post={post} disableProfileClick={false} />
@@ -157,6 +219,19 @@ export default function SinglePostScreen() {
               }
             />
 
+            {/* 🔥 NEW: Edit Mode Banner */}
+            {editingCommentId && (
+              <View style={styles.editBanner}>
+                <Text style={styles.editBannerText}>Editing Comment...</Text>
+                <TouchableOpacity onPress={() => {
+                  setEditingCommentId(null);
+                  setNewComment("");
+                }}>
+                  <Ionicons name="close-circle" size={20} color="#6B7280" />
+                </TouchableOpacity>
+              </View>
+            )}
+
             {/* Comment Input Bar */}
             <View style={styles.inputContainer}>
               <Image 
@@ -165,22 +240,32 @@ export default function SinglePostScreen() {
               />
               <TextInput
                 style={styles.textInput}
-                placeholder="Add a comment..."
+                placeholder={editingCommentId ? "Update your comment..." : "Add a comment..."}
                 placeholderTextColor="#9CA3AF"
                 value={newComment}
                 onChangeText={setNewComment}
                 multiline
                 maxLength={300}
+                // Automatically focus the keyboard when they hit "Edit"
+                autoFocus={!!editingCommentId} 
               />
               <TouchableOpacity 
-                style={[styles.sendBtn, !newComment.trim() && styles.sendBtnDisabled]} 
-                onPress={handlePostComment}
+                style={[
+                  styles.sendBtn, 
+                  !newComment.trim() && styles.sendBtnDisabled,
+                  editingCommentId && { backgroundColor: '#10B981' } // Make button green when editing
+                ]} 
+                onPress={handleSubmitComment}
                 disabled={!newComment.trim() || isSubmitting}
               >
                 {isSubmitting ? (
                   <ActivityIndicator size="small" color="#fff" />
                 ) : (
-                  <Ionicons name="send" size={18} color={newComment.trim() ? "#fff" : "#9CA3AF"} />
+                  <Ionicons 
+                    name={editingCommentId ? "checkmark" : "send"} 
+                    size={18} 
+                    color={newComment.trim() ? "#fff" : "#9CA3AF"} 
+                  />
                 )}
               </TouchableOpacity>
             </View>
@@ -213,11 +298,16 @@ const styles = StyleSheet.create({
   commentAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#E5E7EB', marginRight: 12 },
   commentBubble: { flex: 1, backgroundColor: '#F9FAFB', padding: 12, borderRadius: 12, borderTopLeftRadius: 2 },
   commentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  commentHeaderRight: { flexDirection: 'row', alignItems: 'center' },
+  optionsBtn: { marginLeft: 8, paddingHorizontal: 4, paddingVertical: 2 },
   commentName: { fontSize: 14, fontWeight: '700', color: '#111827' },
   commentDate: { fontSize: 12, color: '#9CA3AF' },
   commentText: { fontSize: 14, color: '#374151', lineHeight: 20 },
   emptyComments: { padding: 30, alignItems: 'center' },
   emptyCommentsText: { color: '#9CA3AF', fontSize: 14 },
+
+  editBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F3F4F6', paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#E5E7EB' },
+  editBannerText: { fontSize: 13, color: '#4B5563', fontWeight: '600' },
 
   inputContainer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E5E7EB' },
   inputAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10, backgroundColor: '#E5E7EB' },

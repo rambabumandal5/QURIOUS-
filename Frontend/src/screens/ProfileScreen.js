@@ -23,14 +23,7 @@ export default function ProfileScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('posts'); 
 
-  // Edit Profile State
-  const [isEditModalVisible, setEditModalVisible] = useState(false);
-  const [editName, setEditName] = useState(user?.name || '');
-  const [editProfession, setEditProfession] = useState(user?.profession || '');
-  const [oldPassword, setOldPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [newProfileImage, setNewProfileImage] = useState(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  // No local edit modal state needed as we navigate to EditProfileScreen
 
   useFocusEffect(
     useCallback(() => {
@@ -78,66 +71,7 @@ export default function ProfileScreen({ navigation }) {
     ]);
   };
 
-  const pickImage = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'], 
-      allowsEditing: true,
-      aspect:0,
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets && result.assets.length > 0) {
-      setNewProfileImage(result.assets.uri);
-    }
-  };
-
-  const handleUpdateProfile = async () => {
-    setIsSubmitting(true);
-    try {
-      const formData = new FormData();
-      
-      if (editName) formData.append('name', editName);
-      if (editProfession) formData.append('profession', editProfession);
-      
-      if (oldPassword && newPassword) {
-        formData.append('oldPassword', oldPassword);
-        formData.append('newPassword', newPassword);
-      } else if (oldPassword || newPassword) {
-        Alert.alert("Hold up!", "Please enter both your old and new passwords to change it.");
-        setIsSubmitting(false);
-        return;
-      }
-
-      if (newProfileImage) {
-        let filename = newProfileImage.split('/').pop();
-        let match = /\.(\w+)$/.exec(filename);
-        let type = match ? `image/${match}` : `image/jpeg`;
-        formData.append('profileImage', { uri: newProfileImage, name: filename, type });
-      }
-
-      const response = await api.post('/user/profile', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-
-      if (updateUserContext && response.data.user) {
-        updateUserContext(response.data.user);
-        setLocalProfile(response.data.user); 
-      }
-
-      Alert.alert("Success", "Your profile has been updated!");
-      setEditModalVisible(false);
-      
-      setOldPassword('');
-      setNewPassword('');
-      setNewProfileImage(null);
-      fetchUserData(); 
-    } catch (error) {
-      console.log("Profile update error:", error);
-      Alert.alert("Error", error.response?.data?.message || "Failed to update profile.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  // Navigation and post actions
 
   // 🔥 NEW: Universal navigation function for both Posts and Comments
   const handleNavigateToPost = (postId) => {
@@ -233,7 +167,7 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.editProfileBtn} onPress={() => setEditModalVisible(true)}>
+        <TouchableOpacity style={styles.editProfileBtn} onPress={() => navigation.navigate('EditProfile')}>
           <Text style={styles.editProfileBtnText}>Edit Profile</Text>
         </TouchableOpacity>
       </View>
@@ -283,47 +217,7 @@ export default function ProfileScreen({ navigation }) {
         />
       )}
 
-      {/* 4. EDIT PROFILE MODAL */}
-      <Modal visible={isEditModalVisible} animationType="slide" transparent={true}>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Edit Profile</Text>
-              <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-                <Ionicons name="close-circle" size={28} color="#9CA3AF" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.modalScroll}>
-              <View style={styles.imageEditContainer}>
-                <Image source={{ uri: newProfileImage || displayAvatar }} style={styles.editAvatar} />
-                <TouchableOpacity style={styles.changePhotoBtn} onPress={pickImage}>
-                  <Ionicons name="camera" size={20} color="#fff" />
-                </TouchableOpacity>
-              </View>
-
-              <Text style={styles.inputLabel}>Name</Text>
-              <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="Your Name" />
-
-              <Text style={styles.inputLabel}>Profession</Text>
-              <TextInput style={styles.input} value={editProfession} onChangeText={setEditProfession} placeholder="e.g. Software Engineer" />
-
-              <View style={styles.divider} />
-              <Text style={styles.sectionTitle}>Change Password</Text>
-              
-              <Text style={styles.inputLabel}>Old Password</Text>
-              <TextInput style={styles.input} value={oldPassword} onChangeText={setOldPassword} secureTextEntry placeholder="Enter old password" />
-
-              <Text style={styles.inputLabel}>New Password</Text>
-              <TextInput style={styles.input} value={newPassword} onChangeText={setNewPassword} secureTextEntry placeholder="Enter new password" />
-
-              <TouchableOpacity style={styles.saveBtn} onPress={handleUpdateProfile} disabled={isSubmitting}>
-                {isSubmitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveBtnText}>Save Changes</Text>}
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+      {/* Edit Profile Modal removed as we navigate to EditProfile screen */}
     </SafeAreaView>
   );
 }

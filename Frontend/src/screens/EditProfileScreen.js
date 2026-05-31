@@ -20,16 +20,32 @@ export default function EditProfileScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleImagePicker = async () => {
-    let result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
+    // 1. Request permission to access the gallery
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     
-    if (!result.canceled && result.assets && result.assets.length > 0) {
-      // FIX: Ensure you are grabbing the first item in the assets array
-      setImage(result.assets[0].uri);
+    if (permissionResult.granted === false) {
+      Alert.alert(
+        "Permission Required", 
+        "Please allow access to your photos to upload a profile picture."
+      );
+      return;
+    }
+
+    // 2. Open the gallery
+    try {
+      let result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        setImage(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error("Image Picker Error:", error);
+      Alert.alert("Error", "Could not open the photo gallery.");
     }
   };
 
@@ -37,28 +53,32 @@ export default function EditProfileScreen() {
     setIsSubmitting(true);
     try {
       const formData = new FormData();
-      formData.append('name', name);
-      formData.append('userName', userName);
-      formData.append('profession', profession);
+      
+      if (name) formData.append('name', name);
+      if (userName) formData.append('userName', userName);
+      if (profession) formData.append('profession', profession);
 
-      // Only append the image if it's a new local image (not the existing Cloudinary URL)
+      // Handle Image Upload
       if (image && image !== user?.profileUrl) {
         let filename = image.split('/').pop();
         let match = /\.(\w+)$/.exec(filename);
         let type = match ? `image/${match[1]}` : `image/jpeg`;
         
-        // Standardize jpg to jpeg for Multer compatibility
+        // Force an extension if missing so Multer accepts it
+        if (!match) {
+          filename = `${filename}.jpg`;
+        }
+        
         if (type === 'image/jpg') type = 'image/jpeg';
 
         formData.append('profileImage', { 
-          // FIX: Strip 'file://' for iOS uploads to prevent FormData failures
-          uri: Platform.OS === 'ios' ? image.replace('file://', '') : image, 
-          name: filename || 'avatar.jpg', 
+          uri: image, 
+          name: filename, 
           type: type 
         });
       }
 
-      // FIX: Use your API instance and the correct backend endpoint
+      // Send the multi-part request to the backend profile route
       const response = await api.post('/user/profile', formData, {
         headers: {
           'Accept': 'application/json',
@@ -66,7 +86,6 @@ export default function EditProfileScreen() {
         },
       });
 
-      // Globally update the app UI with the new data from MongoDB/Cloudinary
       if (response.data.user) {
         setUser(response.data.user);
         await AsyncStorage.setItem('userData', JSON.stringify(response.data.user));

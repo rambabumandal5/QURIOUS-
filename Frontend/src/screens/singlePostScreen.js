@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import { 
   View, Text, StyleSheet, ActivityIndicator, TouchableOpacity, 
   FlatList, TextInput, KeyboardAvoidingView, Platform, Alert, Image, Keyboard
@@ -7,275 +7,254 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRoute, useNavigation } from '@react-navigation/native';
 import api from '../services/api';
-import PostCard from '../components/PostCard'; 
 import { AuthContext } from '../context/AuthContext'; 
 
 export default function SinglePostScreen() {
   const route = useRoute();
   const navigation = useNavigation();
   const { user } = useContext(AuthContext);
-  
   const { postId } = route.params || {};
 
   const [post, setPost] = useState(null);
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
-  
   const [newComment, setNewComment] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
-  // 🔥 NEW: State to track which comment is currently being edited
   const [editingCommentId, setEditingCommentId] = useState(null);
+  const [replyingTo, setReplyingTo] = useState(null);
+
+  const isUserInArray = (arr, userId) => {
+    if (!arr || !userId) return false;
+    return arr.some(item => (item?._id || item) === userId);
+  };
+
+  // 🔥 COMPLETELY REDESIGNED BULLETPROOF HIERARCHY TREE BUILDER
+  const buildHierarchicalComments = (flatComments) => {
+    if (!flatComments || !Array.isArray(flatComments)) return [];
+    
+    // 1. Sort chronologically so parents are always processed before children
+    const sorted = [...flatComments].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+    const commentMap = {};
+    const roots = [];
+    
+    // 2. Map everything securely by stringified keys
+    sorted.forEach(c => { 
+      if (c && c._id) {
+        commentMap[c._id.toString()] = { ...c, replies: [] }; 
+      }
+    });
+    
+    // 3. Assemble nested structures supporting all id formats
+    sorted.forEach(c => {
+      if (!c || !c._id) return;
+      const parentObj = c.parentComment || c.parentCommentId || c.parentId;
+      const pId = (parentObj && typeof parentObj === 'object' ? parentObj._id : parentObj)?.toString();
+      
+      if (pId && commentMap[pId]) {
+        commentMap[pId].replies.push(commentMap[c._id.toString()]);
+      } else {
+        roots.push(commentMap[c._id.toString()]);
+      }
+    });
+    
+    // 4. Flatten tree into a single array containing clear depth numbers
+    const flatten = (nodes, depth = 0) => {
+      let result = [];
+      nodes.forEach(node => {
+        if (!node) return;
+        result.push({ ...node, depth });
+        if (node.replies?.length > 0) result.push(...flatten(node.replies, depth + 1));
+      });
+      return result;
+    };
+    
+    // Newest top-level comments first
+    return flatten(roots.reverse());
+  };
+
+  const processedComments = useMemo(() => buildHierarchicalComments(comments), [comments]);
+
+  const fetchCommentsData = async () => {
+    try {
+      const res = await api.get(`/comment/getAllComment/${postId}`);
+      setComments(res.data.comments || []);
+    } catch (e) { 
+      console.error("Fetch error:", e); 
+    }
+  };
 
   useEffect(() => {
-    if (!postId) {
-      setLoading(false);
-      return;
-    }
-
-    const fetchPostAndComments = async () => {
+    if (!postId) return;
+    const init = async () => {
       try {
-        const [postRes, commentsRes] = await Promise.all([
-          api.get(`/post/singlePost/${postId}`),
-          api.get(`/comment/getAllComment/${postId}`).catch(() => ({ data: { comments: [] } })) 
-        ]);
-        
-        setPost(postRes.data.singlePost || postRes.data.post || postRes.data);
-        setComments(commentsRes.data.comments || commentsRes.data.allComments || []);
-
-      } catch(error) {
-        console.error("Failed to load post data:", error);
-      } finally {
-        setLoading(false);
+        const pRes = await api.get(`/post/singlePost/${postId}`);
+        setPost(pRes.data.singlePost || pRes.data);
+        await fetchCommentsData();
+      } finally { 
+        setLoading(false); 
       }
     };
-
-    fetchPostAndComments();
+    init();
   }, [postId]);
 
-  // 🔥 NEW: Handle submitting a new comment OR updating an existing one
-  const handleSubmitComment = async () => {
-    if (!newComment.trim()) return;
+  const handleVoteComment = async (commentId, isLikeRequested) => {
+    if (!user) return Alert.alert("Hold on", "You need to be logged in to vote.");
+    
+    setComments(prevComments => prevComments.map(c => {
+      if (c._id !== commentId) return c;
+      
+      let newLikes = [...(c.likes || [])];
+      let newDislikes = [...(c.dislikes || [])];
+      const userId = user._id;
 
+      if (isLikeRequested) {
+        if (isUserInArray(newLikes, userId)) {
+          newLikes = newLikes.filter(id => (id?._id || id) !== userId);
+        } else {
+          newLikes.push(userId);
+          newDislikes = newDislikes.filter(id => (id?._id || id) !== userId);
+        }
+      } else {
+        if (isUserInArray(newDislikes, userId)) {
+          newDislikes = newDislikes.filter(id => (id?._id || id) !== userId);
+        } else {
+          newDislikes.push(userId);
+          newLikes = newLikes.filter(id => (id?._id || id) !== userId);
+        }
+      }
+      return { ...c, likes: newLikes, dislikes: newDislikes };
+    }));
+
+    try {
+      await api.post(`/vote/toggleVote/Comment/${commentId}`, { isLike: isLikeRequested });
+    } catch (e) { 
+      Alert.alert("Error", "Vote failed");
+      await fetchCommentsData();
+    }
+  };
+
+const handleSubmitComment = async () => {
+    if (!newComment.trim()) return;
     setIsSubmitting(true);
     try {
       if (editingCommentId) {
-        // --- EDIT MODE ---
-        await api.put(`/comment/editComment/${postId}/${editingCommentId}`, {
-          content: newComment.trim()
-        });
-
-        // Update the local state instantly
-        setComments(prev => prev.map(c => 
-          c._id === editingCommentId ? { ...c, content: newComment.trim() } : c
-        ));
+        await api.put(`/comment/editComment/${postId}/${editingCommentId}`, { content: newComment.trim() });
         setEditingCommentId(null);
       } else {
-        // --- CREATE MODE ---
-        const response = await api.post(`/comment/postComment/${postId}`, {
-          content: newComment.trim()
-        });
+        // 1. URL Path: passes parent ID matching your exact router parameter name
+        const url = replyingTo 
+          ? `/comment/postComment/${postId}/${replyingTo._id}` 
+          : `/comment/postComment/${postId}`;
+        
+        // 2. Comprehensive Payload: covers all case-sensitivity & naming variations
+        const payload = { content: newComment.trim() };
+        if (replyingTo) {
+          const parentIdStr = replyingTo._id.toString();
+          payload.parentComment = parentIdStr;    // Matches your Mongoose Schema field
+          payload.ParentcommentId = parentIdStr;  // Matches your exact router parameter casing
+          payload.commentId = parentIdStr;        // Matches common body field
+          payload.parentCommentId = parentIdStr;  // Standard camelCase fallback
+          payload.ParentCommentId = parentIdStr;  // Pascal-camel hybrid fallback
+          payload.parentId = parentIdStr;         // Short-form fallback
+        }
 
-        const addedComment = response.data.comment || {
-          _id: Math.random().toString(), 
-          content: newComment.trim(),
-          user: user, 
-          createdAt: new Date().toISOString()
-        };
-        setComments(prev => [addedComment, ...prev]);
+        await api.post(url, payload);
       }
-
+      await fetchCommentsData();
+      setReplyingTo(null);
       setNewComment(""); 
       Keyboard.dismiss(); 
-
-    } catch (error) {
-      console.error("Failed to submit comment:", error.response?.data || error.message);
-      Alert.alert("Error", "Could not save your comment. Please try again.");
-    } finally {
-      setIsSubmitting(false);
+    } catch (e) { 
+      Alert.alert("Error", "Could not save comment."); 
+    } finally { 
+      setIsSubmitting(false); 
     }
   };
 
-  // 🔥 NEW: Delete Comment Logic
-  const executeDelete = async (commentId) => {
-    try {
-      await api.delete(`/comment/deleteComment/${commentId}`);
-      // Remove from local state instantly
-      setComments(prev => prev.filter(c => c._id !== commentId));
-    } catch (error) {
-      console.error("Delete failed:", error);
-      Alert.alert("Error", "Could not delete comment.");
-    }
-  };
-
-  // 🔥 NEW: Comment Options Menu
-  const handleCommentOptions = (comment) => {
-    Alert.alert(
-      "Comment Options",
-      "What would you like to do?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Edit", 
-          onPress: () => {
-            setEditingCommentId(comment._id);
-            setNewComment(comment.content);
-          } 
-        },
-        { 
-          text: "Delete", 
-          style: "destructive", 
-          onPress: () => {
-            Alert.alert("Delete Comment", "Are you sure you want to delete this?", [
-              { text: "Cancel", style: "cancel" },
-              { text: "Delete", style: "destructive", onPress: () => executeDelete(comment._id) }
-            ]);
-          } 
-        }
-      ]
-    );
-  };
-
-  // Render individual comment UI
   const renderComment = ({ item }) => {
-    const avatar = item.user?.profileUrl || 'https://via.placeholder.com/150';
-    const dateText = item.createdAt 
-      ? new Date(item.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) 
-      : 'Just now';
-      
-    const isOwner = item.user?._id === user?._id;
+    if (!item) return null;
+    const isDeleted = item.content?.includes("[Deleted]");
+    const userVote = isUserInArray(item.likes, user?._id) ? 'like' : 
+                     isUserInArray(item.dislikes, user?._id) ? 'dislike' : null;
+
+    // Limit visible tree indentation to a clean maximum of 4 levels
+    const displayDepth = Math.min(item.depth || 0, 4);
 
     return (
-      <View style={styles.commentRow}>
-        <Image source={{ uri: avatar }} style={styles.commentAvatar} />
-        <View style={styles.commentBubble}>
-          
-          <View style={styles.commentHeader}>
-            <Text style={styles.commentName}>{item.user?.name || item.user?.userName || 'User'}</Text>
-            
-            <View style={styles.commentHeaderRight}>
-              <Text style={styles.commentDate}>{dateText}</Text>
-              {/* 🔥 NEW: Show 3-dots menu only if the user owns the comment */}
-              {isOwner && (
-                <TouchableOpacity onPress={() => handleCommentOptions(item)} style={styles.optionsBtn}>
-                  <Ionicons name="ellipsis-horizontal" size={16} color="#9CA3AF" />
+      <View style={[styles.commentRowContainer, { marginLeft: displayDepth * 24 }]}>
+        {/* Absolute visual structural thread-line for child components */}
+        {displayDepth > 0 && <View style={styles.leftLineIndicator} />}
+        
+        <View style={styles.commentContentWrapper}>
+          {displayDepth > 0 && (
+            <Text style={styles.nestingArrow}>↳ </Text>
+          )}
+          <Image source={{ uri: item.user?.profileUrl || 'https://via.placeholder.com/150' }} style={styles.commentAvatar} />
+          <View style={styles.commentBody}>
+            <Text style={styles.commentName}>{item.user?.userName || 'User'}</Text>
+            <Text style={[styles.commentText, isDeleted && styles.deletedText]}>
+              {isDeleted ? 'This comment was deleted.' : item.content}
+            </Text>
+            {!isDeleted && (
+              <View style={styles.commentActionsFooter}>
+                <TouchableOpacity style={styles.actionGroup} onPress={() => handleVoteComment(item._id, true)}>
+                  <Ionicons name={userVote === 'like' ? "arrow-up" : "arrow-up-outline"} size={16} color={userVote === 'like' ? "#10B981" : "#6B7280"} />
+                  <Text style={styles.actionText}>{item.likes?.length || 0}</Text>
                 </TouchableOpacity>
-              )}
-            </View>
+                <TouchableOpacity style={styles.actionGroup} onPress={() => handleVoteComment(item._id, false)}>
+                  <Ionicons name={userVote === 'dislike' ? "arrow-down" : "arrow-down-outline"} size={16} color={userVote === 'dislike' ? "#EF4444" : "#6B7280"} />
+                  <Text style={styles.actionText}>{item.dislikes?.length || 0}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionGroup} onPress={() => { setReplyingTo(item); setNewComment(""); setEditingCommentId(null); }}>
+                  <Ionicons name="chatbubble-outline" size={14} color="#6B7280" />
+                  <Text style={styles.actionText}>Reply</Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
-
-          <Text style={styles.commentText}>{item.content}</Text>
         </View>
       </View>
     );
   };
 
+  if (loading) return <ActivityIndicator style={{ flex: 1 }} size="large" color="#000" />;
+
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      
-      <KeyboardAvoidingView 
-        style={{ flex: 1 }} 
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
-        
-        {/* Top Navigation Header */}
-        <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <Ionicons name="arrow-back" size={28} color="#1a1a1a" />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>Post</Text>
-          <View style={{ width: 28 }} />
-        </View>
-
-        {/* Main Content */}
-        {loading ? (
-          <View style={styles.center}>
-            <ActivityIndicator size="large" color="#0088cc" />
-          </View>
-        ) : post ? (
-          <>
-            <FlatList
-              data={comments}
-              keyExtractor={(item) => item._id?.toString()}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled" 
-              ListHeaderComponent={
-                <View style={styles.postWrapper}>
-                  <PostCard post={post} disableProfileClick={false} />
-                  
-                  <View style={styles.commentsDivider}>
-                    <Text style={styles.commentsCountTitle}>
-                      Comments ({comments.length})
-                    </Text>
-                  </View>
-                </View>
-              }
-              renderItem={renderComment}
-              contentContainerStyle={styles.listContent}
-              ListEmptyComponent={
-                <View style={styles.emptyComments}>
-                  <Text style={styles.emptyCommentsText}>No comments yet. Be the first to reply!</Text>
-                </View>
-              }
-            />
-
-            {/* 🔥 NEW: Edit Mode Banner */}
-            {editingCommentId && (
-              <View style={styles.editBanner}>
-                <Text style={styles.editBannerText}>Editing Comment...</Text>
-                <TouchableOpacity onPress={() => {
-                  setEditingCommentId(null);
-                  setNewComment("");
-                }}>
-                  <Ionicons name="close-circle" size={20} color="#6B7280" />
-                </TouchableOpacity>
-              </View>
-            )}
-
-            {/* Comment Input Bar */}
-            <View style={styles.inputContainer}>
-              <Image 
-                source={{ uri: user?.profileUrl || 'https://via.placeholder.com/150' }} 
-                style={styles.inputAvatar} 
-              />
-              <TextInput
-                style={styles.textInput}
-                placeholder={editingCommentId ? "Update your comment..." : "Add a comment..."}
-                placeholderTextColor="#9CA3AF"
-                value={newComment}
-                onChangeText={setNewComment}
-                multiline
-                maxLength={300}
-                // Automatically focus the keyboard when they hit "Edit"
-                autoFocus={!!editingCommentId} 
-              />
-              <TouchableOpacity 
-                style={[
-                  styles.sendBtn, 
-                  !newComment.trim() && styles.sendBtnDisabled,
-                  editingCommentId && { backgroundColor: '#10B981' } // Make button green when editing
-                ]} 
-                onPress={handleSubmitComment}
-                disabled={!newComment.trim() || isSubmitting}
-              >
-                {isSubmitting ? (
-                  <ActivityIndicator size="small" color="#fff" />
-                ) : (
-                  <Ionicons 
-                    name={editingCommentId ? "checkmark" : "send"} 
-                    size={18} 
-                    color={newComment.trim() ? "#fff" : "#9CA3AF"} 
-                  />
-                )}
-              </TouchableOpacity>
-            </View>
-          </>
-        ) : (
-          <View style={styles.center}>
-            <Ionicons name="alert-circle-outline" size={50} color="#ccc" />
-            <Text style={styles.errorText}>Post not found or deleted.</Text>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <FlatList
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: 100 }}
+          data={processedComments}
+          keyExtractor={(item) => item._id.toString()}
+          renderItem={renderComment}
+          ListHeaderComponent={<Text style={styles.title}>Comments</Text>}
+          ListEmptyComponent={<Text style={{ textAlign: 'center', marginTop: 20 }}>No comments yet.</Text>}
+        />
+        {replyingTo && (
+          <View style={styles.replyingBanner}>
+            <Text style={styles.bannerText}>Replying to @{replyingTo.user?.userName}</Text>
+            <TouchableOpacity onPress={() => setReplyingTo(null)}>
+              <Ionicons name="close" size={20}/>
+            </TouchableOpacity>
           </View>
         )}
+        <View style={styles.inputWrapper}>
+          <TextInput 
+            style={styles.input} 
+            placeholder="Add a comment..." 
+            value={newComment} 
+            onChangeText={setNewComment} 
+            multiline
+          />
+          <TouchableOpacity 
+            style={[styles.sendBtn, !newComment.trim() && { opacity: 0.5 }]} 
+            onPress={handleSubmitComment}
+            disabled={!newComment.trim() || isSubmitting}
+          >
+            {isSubmitting ? <ActivityIndicator color="#fff" /> : <Ionicons name="send" size={16} color="#fff" />}
+          </TouchableOpacity>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -283,35 +262,22 @@ export default function SinglePostScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E5E7EB', zIndex: 10 },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: 18, fontWeight: '800', color: '#1a1a1a' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  errorText: { marginTop: 10, fontSize: 16, color: '#888' },
-  
-  listContent: { paddingBottom: 20 },
-  postWrapper: { backgroundColor: '#fff', borderBottomWidth: 8, borderBottomColor: '#F3F4F6' },
-  commentsDivider: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  commentsCountTitle: { fontSize: 16, fontWeight: '700', color: '#111827' },
-
-  commentRow: { flexDirection: 'row', paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#F9FAFB' },
-  commentAvatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#E5E7EB', marginRight: 12 },
-  commentBubble: { flex: 1, backgroundColor: '#F9FAFB', padding: 12, borderRadius: 12, borderTopLeftRadius: 2 },
-  commentHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-  commentHeaderRight: { flexDirection: 'row', alignItems: 'center' },
-  optionsBtn: { marginLeft: 8, paddingHorizontal: 4, paddingVertical: 2 },
-  commentName: { fontSize: 14, fontWeight: '700', color: '#111827' },
-  commentDate: { fontSize: 12, color: '#9CA3AF' },
-  commentText: { fontSize: 14, color: '#374151', lineHeight: 20 },
-  emptyComments: { padding: 30, alignItems: 'center' },
-  emptyCommentsText: { color: '#9CA3AF', fontSize: 14 },
-
-  editBanner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#F3F4F6', paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#E5E7EB' },
-  editBannerText: { fontSize: 13, color: '#4B5563', fontWeight: '600' },
-
-  inputContainer: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: '#E5E7EB' },
-  inputAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10, backgroundColor: '#E5E7EB' },
-  textInput: { flex: 1, backgroundColor: '#F3F4F6', borderRadius: 20, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, maxHeight: 100, minHeight: 40, fontSize: 15, color: '#111827' },
-  sendBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#0088cc', justifyContent: 'center', alignItems: 'center', marginLeft: 10 },
-  sendBtnDisabled: { backgroundColor: '#E5E7EB' }
+  title: { fontSize: 20, fontWeight: 'bold', padding: 16 },
+  commentRowContainer: { flexDirection: 'row', paddingHorizontal: 16, marginBottom: 16, position: 'relative' },
+  leftLineIndicator: { position: 'absolute', left: -10, top: 0, bottom: 0, width: 2, backgroundColor: '#E2E8F0' },
+  nestingArrow: { fontSize: 16, color: '#94A3B8', fontWeight: 'bold', marginRight: 4, alignSelf: 'flex-start', marginTop: 4 },
+  commentContentWrapper: { flex: 1, flexDirection: 'row', alignItems: 'flex-start' },
+  commentAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10 },
+  commentBody: { flex: 1 },
+  commentName: { fontWeight: '700', marginBottom: 2 },
+  commentText: { fontSize: 15, color: '#333' },
+  deletedText: { fontStyle: 'italic', color: '#999' },
+  commentActionsFooter: { flexDirection: 'row', marginTop: 8 },
+  actionGroup: { flexDirection: 'row', alignItems: 'center', marginRight: 20 },
+  actionText: { fontSize: 12, color: '#666', marginLeft: 4 },
+  replyingBanner: { flexDirection: 'row', padding: 10, backgroundColor: '#f0f0f0', alignItems: 'center', justifyContent: 'space-between' },
+  bannerText: { fontSize: 12 },
+  inputWrapper: { flexDirection: 'row', padding: 10, borderTopWidth: 1, borderColor: '#eee', backgroundColor: '#fff', alignItems: 'center' },
+  input: { flex: 1, backgroundColor: '#f9f9f9', borderRadius: 20, paddingHorizontal: 15, paddingVertical: 10, maxHeight: 100 },
+  sendBtn: { backgroundColor: '#000', width: 40, height: 40, borderRadius: 20, marginLeft: 10, justifyContent: 'center', alignItems: 'center' }
 });

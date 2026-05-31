@@ -181,6 +181,30 @@ export default function SinglePostScreen() {
     }
   };
 
+  // 🔥 FEATURE: DELETE COMMENT ACTION
+  const handleDeleteComment = async (commentId) => {
+    Alert.alert(
+      "Delete Comment",
+      "Are you sure you want to permanently delete this comment?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await api.delete(`/comment/deleteComment/${commentId}`);
+              await fetchCommentsData(); // Pull fresh dynamic hierarchical state
+            } catch (e) {
+              console.error("Comment delete failure:", e);
+              Alert.alert("Error", "Could not delete comment.");
+            }
+          }
+        }
+      ]
+    );
+  };
+
   const handleSubmitComment = async () => {
     if (!newComment.trim()) return;
     setIsSubmitting(true);
@@ -298,40 +322,105 @@ export default function SinglePostScreen() {
     );
   };
 
-const renderComment = ({ item }) => {
-  // 1. If item.user is null, the admin deleted the entire user account
-  const isAdminDeleted = !item.user; 
-  
-  // 2. If item.user exists, but the content changed, it's a user soft-delete
-  const isUserDeletedComment = item.content === "This comment was deleted."; 
+  const renderComment = ({ item }) => {
+    if (!item) return null;
+    const isDeleted = item.content?.includes("[Deleted]");
+    const userVote = isUserInArray(item.likes, user?._id) ? 'like' : 
+                     isUserInArray(item.dislikes, user?._id) ? 'dislike' : null;
 
-  // Determine the display name
-  const displayName = isAdminDeleted 
-    ? "Deleted User" 
-    : item.user?.name || "Unknown User";
+    const displayDepth = Math.min(item.depth || 0, 4);
+    
+    // Check ownership to authorize edits and deletes
+    const isCommentOwner = user?._id && item.user?._id && user._id === item.user._id;
 
-  // Optional: Determine avatar (fallback to a placeholder if admin deleted)
-  const displayAvatar = isAdminDeleted
-    ? 'https://via.placeholder.com/150/000000/FFFFFF?text=Deleted'
-    : item.user?.profileUrl || 'https://via.placeholder.com/150';
+    const fastButtonProps = {
+      activeOpacity: 0.2, 
+      hitSlop: { top: 12, bottom: 12, left: 12, right: 12 } 
+    };
 
-  return (
-    <View style={styles.commentCard}>
-      <View style={styles.commentHeader}>
-        <Image source={{ uri: displayAvatar }} style={styles.avatar} />
-        <Text style={styles.authorName}>{displayName}</Text>
+    return (
+      <View style={[styles.commentRowContainer, { paddingLeft: 16 + displayDepth * 16 }]}>
+        {displayDepth > 0 && <View style={[styles.leftLineIndicator, { left: 8 + displayDepth * 16 }]} />}
+        
+        <View style={styles.commentContentWrapper}>
+          {displayDepth > 0 && (
+            <Text style={styles.nestingArrow}>↳ </Text>
+          )}
+          <Image source={{ uri: item.user?.profileUrl || 'https://via.placeholder.com/150' }} style={styles.commentAvatar} />
+          
+          <View style={styles.commentBody}>
+            <Text style={styles.commentName}>{item.user?.userName || 'User'}</Text>
+            <Text style={[styles.commentText, isDeleted && styles.deletedText]}>
+              {isDeleted ? 'This comment was deleted.' : item.content}
+            </Text>
+            
+            {!isDeleted && (
+              <View style={styles.commentActionsFooter}>
+                <TouchableOpacity 
+                  {...fastButtonProps} 
+                  style={styles.actionGroup} 
+                  onPress={() => handleVoteComment(item._id, true)}
+                >
+                  <Ionicons name={userVote === 'like' ? "arrow-up" : "arrow-up-outline"} size={16} color={userVote === 'like' ? "#10B981" : "#6B7280"} />
+                  <Text style={styles.actionText}>{item.likes?.length || 0}</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  {...fastButtonProps} 
+                  style={styles.actionGroup} 
+                  onPress={() => handleVoteComment(item._id, false)}
+                >
+                  <Ionicons name={userVote === 'dislike' ? "arrow-down" : "arrow-down-outline"} size={16} color={userVote === 'dislike' ? "#EF4444" : "#6B7280"} />
+                  <Text style={styles.actionText}>{item.dislikes?.length || 0}</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity 
+                  {...fastButtonProps} 
+                  style={styles.actionGroup} 
+                  onPress={() => { 
+                    setReplyingTo(item); 
+                    setNewComment(""); 
+                    setEditingCommentId(null); 
+                  }}
+                >
+                  <Ionicons name="chatbubble-outline" size={14} color="#6B7280" />
+                  <Text style={styles.actionText}>Reply</Text>
+                </TouchableOpacity>
+
+                {/* 🔥 ACTION BUTTONS: ONLY VISIBLE TO THE COMMENT OWNER */}
+                {isCommentOwner && (
+                  <>
+                    <TouchableOpacity 
+                      {...fastButtonProps} 
+                      style={styles.actionGroup} 
+                      onPress={() => {
+                        setEditingCommentId(item._id);
+                        setNewComment(item.content); // Populates text area with current comment content
+                        setReplyingTo(null); 
+                      }}
+                    >
+                      <Ionicons name="pencil-outline" size={14} color="#0088cc" />
+                      <Text style={[styles.actionText, { color: '#0088cc' }]}>Edit</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity 
+                      {...fastButtonProps} 
+                      style={styles.actionGroup} 
+                      onPress={() => handleDeleteComment(item._id)}
+                    >
+                      <Ionicons name="trash-outline" size={14} color="#EF4444" />
+                      <Text style={[styles.actionText, { color: '#EF4444' }]}>Delete</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </View>
+            )}
+          </View>
+        </View>
       </View>
-      
-      {/* Render the specific content based on who deleted it */}
-      <Text style={[
-        styles.commentText, 
-        (isAdminDeleted || isUserDeletedComment) && { fontStyle: 'italic', color: '#9CA3AF' }
-      ]}>
-        {item.content}
-      </Text>
-    </View>
-  );
-};
+    );
+  };
+
   if (loading) return <ActivityIndicator style={{ flex: 1 }} size="large" color="#000" />;
 
   return (
@@ -352,6 +441,7 @@ const renderComment = ({ item }) => {
           keyboardShouldPersistTaps="handled" 
         />
         
+        {/* REPLYING CONTROLLER BANNER */}
         {replyingTo && (
           <View style={styles.replyingBanner}>
             <Text style={styles.bannerText}>Replying to @{replyingTo.user?.userName}</Text>
@@ -361,10 +451,26 @@ const renderComment = ({ item }) => {
           </View>
         )}
 
+        {/* 🔥 EDITING CONTROLLER BANNER */}
+        {editingCommentId && (
+          <View style={[styles.replyingBanner, { backgroundColor: '#E0F2FE' }]}>
+            <Text style={[styles.bannerText, { color: '#0369A1', fontWeight: '600' }]}>Editing your comment...</Text>
+            <TouchableOpacity 
+              onPress={() => {
+                setEditingCommentId(null);
+                setNewComment("");
+              }} 
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            >
+              <Ionicons name="close" size={20} color="#0369A1"/>
+            </TouchableOpacity>
+          </View>
+        )}
+
         <View style={styles.inputWrapper}>
           <TextInput 
             style={styles.input} 
-            placeholder="Add a comment..." 
+            placeholder={editingCommentId ? "Edit your comment..." : "Add a comment..."} 
             value={newComment} 
             onChangeText={setNewComment} 
             multiline
@@ -426,12 +532,13 @@ const styles = StyleSheet.create({
   commentActionsFooter: { 
     flexDirection: 'row', 
     marginTop: 12, 
-    alignItems: 'center'
+    alignItems: 'center',
+    flexWrap: 'wrap'
   },
   actionGroup: { 
     flexDirection: 'row', 
     alignItems: 'center', 
-    marginRight: 24, 
+    marginRight: 20, 
     paddingVertical: 6, 
     paddingHorizontal: 4
   },

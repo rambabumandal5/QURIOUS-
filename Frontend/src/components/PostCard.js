@@ -48,16 +48,26 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
   const likesCount = likes.length;
   const dislikesCount = dislikes.length;
 
+  // --------------------------------------------------------
+  // 🔥 UPDATED LOGIC: Author Name, Handle, and Profile Picture
+  // --------------------------------------------------------
   const authorName = post.anonymous ? 'Anonymous' : (post.user?.name || 'Unknown User');
-  const authorHandle = post.anonymous ? '@hidden' : (post.user?.userName || 'unknown');
+  const authorHandle = post.anonymous ? 'hidden' : (post.user?.userName || 'unknown');
 
-  const defaultAvatar = post.anonymous
-    ? 'https://ui-avatars.com/api/?name=Anonymous&background=9CA3AF&color=fff&size=150'
-    : `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user?.name || 'User')}&background=0088cc&color=fff&size=150`;
+  // Avatar Options
+  const anonymousAvatar = 'https://ui-avatars.com/api/?name=Anonymous&background=9CA3AF&color=fff&size=150';
+  const defaultInitialAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user?.name || 'User')}&background=0088cc&color=fff&size=150`;
 
-  const profileImage = post.anonymous || !post.user?.profileUrl
-    ? defaultAvatar
-    : post.user.profileUrl;
+  // Determine which image to show
+  let profileImage;
+  if (post.anonymous) {
+    profileImage = anonymousAvatar;
+  } else if (post.user?.profileUrl && post.user.profileUrl.trim() !== '') {
+    profileImage = post.user.profileUrl;
+  } else {
+    profileImage = defaultInitialAvatar;
+  }
+  // --------------------------------------------------------
 
   const isOwner = currentUser?._id === post.user?._id;
   const isAdmin = currentUser?.accountType === 'admin';
@@ -177,17 +187,22 @@ export default function PostCard({ post, disableProfileClick = false, onOpenComm
           <View>
             <View style={styles.titleInfoRow}>
               <Text style={styles.name} numberOfLines={1}>{authorName}</Text>
-              {!post.anonymous && post.user?.verified ? (
-                <View style={styles.verifiedBadgeFeed}>
-                  <Ionicons name="checkmark-circle" size={10} color="#fff" />
-                  <Text style={styles.verifiedTextFeed}>Verified</Text>
-                </View>
-              ) : !post.anonymous && post.user ? (
-                <View style={styles.unverifiedBadgeFeed}>
-                  <Ionicons name="alert-circle-outline" size={10} color="#7f8c8d" />
-                  <Text style={styles.unverifiedTextFeed}>Unverified</Text>
-                </View>
-              ) : null}
+              
+              {/* 🔥 UPDATED: Safer badge logic */}
+              {!post.anonymous && post.user && (
+                post.user.verified === true ? (
+                  <View style={styles.verifiedBadgeFeed}>
+                    <Ionicons name="checkmark-circle" size={10} color="#fff" />
+                    <Text style={styles.verifiedTextFeed}>Verified</Text>
+                  </View>
+                ) : (
+                  <View style={styles.unverifiedBadgeFeed}>
+                    <Ionicons name="alert-circle-outline" size={10} color="#7f8c8d" />
+                    <Text style={styles.unverifiedTextFeed}>Unverified</Text>
+                  </View>
+                )
+              )}
+              
               <Text style={styles.dotDivider}>•</Text>
               <Text style={styles.timestamp}>{formatSocialDate(post.createdAt)}</Text>
             </View>

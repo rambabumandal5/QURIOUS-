@@ -84,29 +84,27 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const responseInterceptor = api.interceptors.response.use(
       (response) => {
-        // If the request succeeds, return the response normally
         return response;
       },
       async (error) => {
-        // Catch 401 Unauthorized errors globally (Token Expired)
         if (error.response && error.response.status === 401) {
           console.warn('Session expired. Auto-logging out...');
           await logout();
         }
-        
-        // Pass the error down so local try/catch blocks can still handle it if needed
         return Promise.reject(error);
       }
     );
 
-    // Cleanup the interceptor when the app unmounts
     return () => {
       api.interceptors.response.eject(responseInterceptor);
     };
   }, []);
 
+  // 🔥 CRITICAL FIX: Calculate if the current user is an admin
+  const isAdmin = user?.accountType === 'admin';
+
   return (
-    <AuthContext.Provider value={{ login, signup, logout, user, setUser, isLoading }}>
+    <AuthContext.Provider value={{ login, signup, logout, user, setUser, isLoading, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

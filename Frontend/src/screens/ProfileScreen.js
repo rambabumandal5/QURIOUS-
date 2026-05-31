@@ -1,16 +1,15 @@
 import React, { useState, useCallback, useContext } from 'react';
 import { 
   View, Text, StyleSheet, Image, TouchableOpacity, FlatList, 
-  ActivityIndicator, RefreshControl, Modal, TextInput, 
-  KeyboardAvoidingView, Platform, Alert, ScrollView 
+  ActivityIndicator, RefreshControl, Alert 
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as ImagePicker from 'expo-image-picker';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../services/api';
 import { AuthContext } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
+import AdminOnly from '../components/AdminOnly';
 
 export default function ProfileScreen({ navigation }) {
   const { user, logout, updateUserContext } = useContext(AuthContext);
@@ -139,7 +138,6 @@ export default function ProfileScreen({ navigation }) {
           <Image source={{ uri: displayAvatar }} style={styles.profileAvatar} />
           <View style={styles.profileTextContainer}>
             
-            {/* 🔥 NEW: Profile Name + Verification Badge Row */}
             <View style={styles.nameRow}>
               <Text style={styles.profileName}>{localProfile?.name || 'User'}</Text>
               {localProfile?.verified ? (
@@ -180,6 +178,17 @@ export default function ProfileScreen({ navigation }) {
         <TouchableOpacity style={styles.editProfileBtn} onPress={() => navigation.navigate('EditProfile')}>
           <Text style={styles.editProfileBtnText}>Edit Profile</Text>
         </TouchableOpacity>
+
+        {/* 🔥 NEW: Admin Dashboard Button */}
+        <AdminOnly>
+          <TouchableOpacity 
+            style={styles.adminPanelBtn} 
+            onPress={() => navigation.navigate('AdminDashboardScreen')}
+          >
+            <Ionicons name="shield-checkmark" size={18} color="#fff" />
+            <Text style={styles.adminPanelBtnText}>Admin Dashboard</Text>
+          </TouchableOpacity>
+        </AdminOnly>
       </View>
 
       {/* 2. TAB NAVIGATOR (POSTS vs COMMENTS) */}
@@ -232,59 +241,41 @@ export default function ProfileScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f8f9fa' },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 50 },
-  
-  // Header Styles
   header: { backgroundColor: '#fff', paddingHorizontal: 20, paddingTop: 15, paddingBottom: 18, borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
   headerTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   headerTitle: { fontSize: 24, fontWeight: '800', color: '#111827' },
-  
   logoutBtn: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#FEF2F2', borderRadius: 20 },
   logoutText: { color: '#E0245E', fontWeight: '700', fontSize: 14, marginLeft: 6 },
-  
   profileInfoContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
   profileAvatar: { width: 74, height: 74, borderRadius: 37, backgroundColor: '#E5E7EB', marginRight: 15 },
   profileTextContainer: { flex: 1 },
-  
-  // 🔥 NEW: Verification Badge Styles
   nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 2 },
   profileName: { fontSize: 20, fontWeight: '700', color: '#111827' },
   verifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#0088cc', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
   verifiedText: { color: '#fff', fontSize: 10, fontWeight: '700' },
   unverifiedBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#f0f0f0', borderWidth: 1, borderColor: '#e0e0e0', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 10, gap: 2 },
   unverifiedText: { color: '#7f8c8d', fontSize: 10, fontWeight: '600' },
-  
   profileHandle: { fontSize: 15, color: '#6B7280', marginBottom: 6 },
   professionBadge: { alignSelf: 'flex-start', backgroundColor: '#E0F2FE', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
   professionText: { color: '#0284C7', fontSize: 12, fontWeight: '700' },
-  
-  // Follower / Following Stats
   socialStatsRow: { flexDirection: 'row', backgroundColor: '#F9FAFB', paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: '#F3F4F6', marginBottom: 14, justifyContent: 'space-around', alignItems: 'center' },
   statBox: { flex: 1, alignItems: 'center' },
   statCount: { fontSize: 18, fontWeight: '800', color: '#111827' },
   statLabel: { fontSize: 13, color: '#6B7280', fontWeight: '500', marginTop: 2 },
   statDivider: { width: 1, height: 24, backgroundColor: '#E5E7EB' },
-
   editProfileBtn: { width: '100%', paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: '#D1D5DB', alignItems: 'center', backgroundColor: '#F9FAFB' },
   editProfileBtnText: { color: '#374151', fontSize: 15, fontWeight: '700' },
-
-  // Tab Styles
+  adminPanelBtn: { flexDirection: 'row', width: '100%', paddingVertical: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: '#111827', marginTop: 10, gap: 8 },
+  adminPanelBtnText: { color: '#fff', fontSize: 15, fontWeight: '700' },
   tabContainer: { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
   tabBtn: { flex: 1, paddingVertical: 15, alignItems: 'center', borderBottomWidth: 2, borderBottomColor: 'transparent' },
   activeTabBtn: { borderBottomColor: '#0088cc' },
   tabText: { fontSize: 15, fontWeight: '600', color: '#6B7280' },
   activeTabText: { color: '#0088cc' },
-
   feedScrollPadding: { paddingBottom: 110, paddingTop: 6 },
-
   emptyContainer: { alignItems: 'center', marginTop: 60, paddingHorizontal: 20 },
   emptyText: { fontSize: 16, color: '#9CA3AF', marginTop: 15, textAlign: 'center', fontWeight: '500' },
-
-  // Comment Card Styles
-  commentCard: { 
-    backgroundColor: '#fff', padding: 16, marginHorizontal: 16, marginTop: 12, borderRadius: 16, 
-    borderWidth: 1, borderColor: '#F3F4F6', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, 
-    shadowOpacity: 0.04, shadowRadius: 4, elevation: 2 
-  },
+  commentCard: { backgroundColor: '#fff', padding: 16, marginHorizontal: 16, marginTop: 12, borderRadius: 16, borderWidth: 1, borderColor: '#F3F4F6', shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.04, shadowRadius: 4, elevation: 2 },
   commentHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   commentIcon: { marginRight: 6, marginTop: 1 },
   commentMetaText: { fontSize: 13, color: '#6B7280', fontWeight: '500' },

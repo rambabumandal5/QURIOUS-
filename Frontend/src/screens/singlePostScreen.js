@@ -9,7 +9,6 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import api from '../services/api';
 import { AuthContext } from '../context/AuthContext'; 
 
-// Utility for formatting social timestamps
 const formatSocialDate = (dateInput) => {
   if (!dateInput) return '';
   const now = new Date();
@@ -46,7 +45,6 @@ export default function SinglePostScreen() {
     return arr.some(item => (item?._id || item) === userId);
   };
 
-  // HIERARCHICAL COMMENTS TREE BUILDER
   const buildHierarchicalComments = (flatComments) => {
     if (!flatComments || !Array.isArray(flatComments)) return [];
     
@@ -181,11 +179,12 @@ export default function SinglePostScreen() {
     }
   };
 
-  // 🔥 FEATURE: DELETE COMMENT ACTION
   const handleDeleteComment = async (commentId) => {
+    const isAdmin = user?.accountType === 'admin';
+
     Alert.alert(
-      "Delete Comment",
-      "Are you sure you want to permanently delete this comment?",
+      isAdmin ? "Admin Moderation" : "Delete Comment",
+      isAdmin ? "Are you sure you want to moderate and delete this comment as an admin?" : "Are you sure you want to permanently delete this comment?",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -193,8 +192,12 @@ export default function SinglePostScreen() {
           style: "destructive",
           onPress: async () => {
             try {
-              await api.delete(`/comment/deleteComment/${commentId}`);
-              await fetchCommentsData(); // Pull fresh dynamic hierarchical state
+              const endpoint = isAdmin 
+                ? `/admin/deleteComment/${commentId}` 
+                : `/comment/deleteComment/${commentId}`;
+
+              await api.delete(endpoint);
+              await fetchCommentsData(); 
             } catch (e) {
               console.error("Comment delete failure:", e);
               Alert.alert("Error", "Could not delete comment.");
@@ -243,12 +246,18 @@ export default function SinglePostScreen() {
     if (!post) return null;
 
     const authorName = post.anonymous ? 'Anonymous' : (post.user?.name || 'Unknown User');
-    const authorHandle = post.anonymous ? '@hidden' : (post.user?.userName || 'unknown');
-    const defaultAvatar = post.anonymous
-      ? 'https://ui-avatars.com/api/?name=Anonymous&background=9CA3AF&color=fff&size=150'
-      : `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user?.name || 'User')}&background=0088cc&color=fff&size=150`;
+    const authorHandle = post.anonymous ? 'hidden' : (post.user?.userName || 'unknown');
+    const anonymousAvatar = 'https://ui-avatars.com/api/?name=Anonymous&background=9CA3AF&color=fff&size=150';
+    const defaultInitialAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(post.user?.name || 'User')}&background=0088cc&color=fff&size=150`;
 
-    const profileImage = post.anonymous || !post.user?.profileUrl ? defaultAvatar : post.user.profileUrl;
+    let profileImage;
+    if (post.anonymous) {
+      profileImage = anonymousAvatar;
+    } else if (post.user?.profileUrl && post.user.profileUrl.trim() !== '') {
+      profileImage = post.user.profileUrl;
+    } else {
+      profileImage = defaultInitialAvatar;
+    }
 
     const postVoteState = isUserInArray(post.likes, user?._id) 
       ? 'like' 
@@ -275,7 +284,7 @@ export default function SinglePostScreen() {
                 <Text style={styles.dotDivider}>•</Text>
                 <Text style={styles.postTimestamp}>{formatSocialDate(post.createdAt)}</Text>
               </View>
-              <Text style={styles.postAuthorHandle}>{authorHandle}</Text>
+              <Text style={styles.postAuthorHandle}>@{authorHandle}</Text>
             </View>
           </View>
           <View style={[styles.categoryBadge, { backgroundColor: badgeColors.bg }]}>
@@ -330,12 +339,33 @@ export default function SinglePostScreen() {
 
     const displayDepth = Math.min(item.depth || 0, 4);
     
-    // Check ownership to authorize edits and deletes
     const isCommentOwner = user?._id && item.user?._id && user._id === item.user._id;
+
+    const commentAuthorName = item.user?.name || 'User';
+    const commentDefaultAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(commentAuthorName)}&background=0088cc&color=fff&size=150`;
+    
+    // Check if user object exists at all (purged user protection)
+    const isUserPurged = !item.user;
+    
+    const commentAvatarUri = isUserPurged 
+      ? 'https://ui-avatars.com/api/?name=Deleted+User&background=E5E7EB&color=9CA3AF'
+      : ((item.user?.profileUrl && item.user.profileUrl.trim() !== '') 
+          ? item.user.profileUrl 
+          : commentDefaultAvatar);
 
     const fastButtonProps = {
       activeOpacity: 0.2, 
       hitSlop: { top: 12, bottom: 12, left: 12, right: 12 } 
+    };
+
+    // 🔥 NEW NAVIGATION LOGIC FOR SINGLE POST SCREEN
+    const handleProfileClick = () => {
+      if (isUserPurged || !item.user) return;
+      if (user?._id === item.user?._id) {
+        navigation.navigate('YouTab'); 
+      } else {
+        navigation.navigate('OtherUserProfile', { userName: item.user.userName });
+      }
     };
 
     return (
@@ -346,10 +376,28 @@ export default function SinglePostScreen() {
           {displayDepth > 0 && (
             <Text style={styles.nestingArrow}>↳ </Text>
           )}
-          <Image source={{ uri: item.user?.profileUrl || 'https://via.placeholder.com/150' }} style={styles.commentAvatar} />
+          
+          {/* 🔥 CLICKABLE AVATAR */}
+          <TouchableOpacity onPress={handleProfileClick} activeOpacity={0.7} disabled={isUserPurged}>
+            <Image source={{ uri: commentAvatarUri }} style={[styles.commentAvatar, isUserPurged && { opacity: 0.5 }]} />
+          </TouchableOpacity>
           
           <View style={styles.commentBody}>
-            <Text style={styles.commentName}>{item.user?.userName || 'User'}</Text>
+            
+            {/* 🔥 CLICKABLE NAME WITH BLUE VERIFIED CHECK */}
+            <TouchableOpacity onPress={handleProfileClick} activeOpacity={0.7} disabled={isUserPurged}>
+              <Text 
+                style={[
+                  styles.commentName, 
+                  isUserPurged 
+                    ? { color: '#9CA3AF', fontStyle: 'italic' } 
+                    : (item.user?.verified ? { color: '#0088cc' } : { color: '#111827' }) 
+                ]}
+              >
+                {isUserPurged ? 'Deactivated Account' : (item.user?.userName || 'User')}
+              </Text>
+            </TouchableOpacity>
+
             <Text style={[styles.commentText, isDeleted && styles.deletedText]}>
               {isDeleted ? 'This comment was deleted.' : item.content}
             </Text>
@@ -387,7 +435,6 @@ export default function SinglePostScreen() {
                   <Text style={styles.actionText}>Reply</Text>
                 </TouchableOpacity>
 
-                {/* 🔥 ACTION BUTTONS: ONLY VISIBLE TO THE COMMENT OWNER */}
                 {isCommentOwner && (
                   <>
                     <TouchableOpacity 
@@ -395,7 +442,7 @@ export default function SinglePostScreen() {
                       style={styles.actionGroup} 
                       onPress={() => {
                         setEditingCommentId(item._id);
-                        setNewComment(item.content); // Populates text area with current comment content
+                        setNewComment(item.content); 
                         setReplyingTo(null); 
                       }}
                     >
@@ -441,7 +488,6 @@ export default function SinglePostScreen() {
           keyboardShouldPersistTaps="handled" 
         />
         
-        {/* REPLYING CONTROLLER BANNER */}
         {replyingTo && (
           <View style={styles.replyingBanner}>
             <Text style={styles.bannerText}>Replying to @{replyingTo.user?.userName}</Text>
@@ -451,7 +497,6 @@ export default function SinglePostScreen() {
           </View>
         )}
 
-        {/* 🔥 EDITING CONTROLLER BANNER */}
         {editingCommentId && (
           <View style={[styles.replyingBanner, { backgroundColor: '#E0F2FE' }]}>
             <Text style={[styles.bannerText, { color: '#0369A1', fontWeight: '600' }]}>Editing your comment...</Text>
@@ -524,8 +569,11 @@ const styles = StyleSheet.create({
   nestingArrow: { fontSize: 16, color: '#94A3B8', fontWeight: 'bold', marginRight: 4, alignSelf: 'flex-start', marginTop: 4 },
   commentContentWrapper: { flex: 1, flexDirection: 'row', alignItems: 'flex-start' },
   commentAvatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10 },
-  commentBody: { flex: 1 },
-  commentName: { fontWeight: '700', marginBottom: 2 },
+  commentBody: { flex: 1, justifyContent: 'center' },
+  
+  // 🔥 UPDATED COMMENT NAME STYLE
+  commentName: { fontWeight: '700', marginBottom: 2, fontSize: 14 },
+  
   commentText: { fontSize: 15, color: '#333' },
   deletedText: { fontStyle: 'italic', color: '#999' },
   

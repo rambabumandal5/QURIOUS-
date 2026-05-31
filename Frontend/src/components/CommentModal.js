@@ -4,11 +4,14 @@ import {
   FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, Image, Alert 
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import api from '../services/api';
 import { AuthContext } from '../context/AuthContext';
 
 export default function CommentModal({ visible, onClose, postId, onCommentAdded }) {
   const { user } = useContext(AuthContext);
+  const navigation = useNavigation();
+  
   const [comments, setComments] = useState([]);
   const [newComment, setNewComment] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,7 +25,6 @@ export default function CommentModal({ visible, onClose, postId, onCommentAdded 
     return arr.some(item => (item?._id || item) === userId);
   };
 
-  // 🔥 COMPLETELY REDESIGNED BULLETPROOF HIERARCHY TREE BUILDER
   const buildHierarchicalComments = (flatComments) => {
     if (!flatComments || !Array.isArray(flatComments)) return [];
     
@@ -122,7 +124,7 @@ export default function CommentModal({ visible, onClose, postId, onCommentAdded 
     }
   };
 
-const handlePostComment = async () => {
+  const handlePostComment = async () => {
     if (!newComment.trim()) return;
     setIsSubmitting(true);
     try {
@@ -131,21 +133,19 @@ const handlePostComment = async () => {
         setComments(comments.map(c => c._id === editingCommentId ? { ...c, content: newComment.trim() } : c));
         setEditingCommentId(null);
       } else {
-        // 1. URL Path: passes parent ID matching your exact router parameter name
         const url = replyingTo 
           ? `/comment/postComment/${postId}/${replyingTo._id}`
           : `/comment/postComment/${postId}`;
 
-        // 2. Comprehensive Payload: covers all case-sensitivity & naming variations
         const payload = { content: newComment.trim() };
         if (replyingTo) {
           const parentIdStr = replyingTo._id.toString();
-          payload.parentComment = parentIdStr;    // Matches your Mongoose Schema field
-          payload.ParentcommentId = parentIdStr;  // Matches your exact router parameter casing
-          payload.commentId = parentIdStr;        // Matches common body field
-          payload.parentCommentId = parentIdStr;  // Standard camelCase fallback
-          payload.ParentCommentId = parentIdStr;  // Pascal-camel hybrid fallback
-          payload.parentId = parentIdStr;         // Short-form fallback
+          payload.parentComment = parentIdStr;    
+          payload.ParentcommentId = parentIdStr;  
+          payload.commentId = parentIdStr;        
+          payload.parentCommentId = parentIdStr;  
+          payload.ParentCommentId = parentIdStr;  
+          payload.parentId = parentIdStr;         
         }
 
         await api.post(url, payload);
@@ -217,73 +217,121 @@ const handlePostComment = async () => {
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.listContent}
-              renderItem={({ item }) => {
-                const isReply = item.depth > 0;
-                const isOwner = user?._id === item.user?._id || user?.accountType === 'admin';
-                const isDeleted = item.content?.includes("[Deleted]");
-                
-                const userVote = isUserInArray(item.likes, user?._id) ? 'like' : 
-                                 isUserInArray(item.dislikes, user?._id) ? 'dislike' : null;
+renderItem={({ item }) => {
+  // 1. THE TRUTH DETECTOR: Look at your terminal/Metro bundler when you open the comments!
+  console.log("🔍 COMMENT USER DATA:", item.user);
 
-                const displayDepth = Math.min(item.depth || 0, 4);
+  const isReply = item.depth > 0;
+  const isOwner = user?._id === item.user?._id || user?.accountType === 'admin';
+  const isUserPurged = !item.user; 
+  const isDeleted = item.content === "Account revoked by admin" || item.content?.includes("[Deleted]");
+  const userVote = isUserInArray(item.likes, user?._id) ? 'like' : isUserInArray(item.dislikes, user?._id) ? 'dislike' : null;
+  const displayDepth = Math.min(item.depth || 0, 4);
+  const displayUserName = isUserPurged ? 'Deactivated Account' : `@${item.user?.userName || 'user'}`;
+  const displayAvatar = isUserPurged 
+    ? 'https://ui-avatars.com/api/?name=Deleted+User&background=E5E7EB&color=9CA3AF' 
+    : (item.user?.profileUrl || 'https://via.placeholder.com/150');
 
-                return (
-                  <View style={[styles.commentRowContainer, { marginLeft: displayDepth * 24 }]}>
-                    {/* Absolute layout thread indicator line */}
-                    {displayDepth > 0 && <View style={styles.leftLineIndicator} />}
+  // 🔥 THE GUARANTEED VERIFIED CHECK
+  // Covers boolean true and string "true" just in case the API parsed it weirdly
+  const isVerified = item.user?.verified === true || item.user?.verified === "true";
 
-                    <View style={styles.commentContentWrapper}>
-                      {displayDepth > 0 && (
-                        <Text style={styles.nestingArrow}>↳ </Text>
-                      )}
-                      <Image 
-                        source={{ uri: item.user?.profileUrl || 'https://via.placeholder.com/150' }} 
-                        style={[styles.avatar, isReply && { width: 24, height: 24, borderRadius: 12, marginRight: 8 }]} 
-                      />
-                      <View style={[styles.commentBubble, isReply && styles.commentBubbleReply, isDeleted && styles.commentBubbleDeleted]}>
-                        <View style={styles.commentHeaderRow}>
-                          <Text style={[styles.commentUser, isReply && { fontSize: 12 }]}>
-                            {isDeleted ? 'Deleted User' : `@${item.user?.userName || 'user'}`}
-                          </Text>
-                          
-                          {isOwner && !isDeleted && (
-                            <View style={styles.commentActions}>
-                              <TouchableOpacity onPress={() => initiateEdit(item)} style={{ marginRight: 10 }}>
-                                <Ionicons name="pencil" size={14} color="#6B7280" />
-                              </TouchableOpacity>
-                              <TouchableOpacity onPress={() => handleDeleteComment(item._id)}>
-                                <Ionicons name="trash" size={14} color="#EF4444" />
-                              </TouchableOpacity>
-                            </View>
-                          )}
-                        </View>
-                        <Text style={[styles.commentText, isReply && { fontSize: 14, lineHeight: 18 }, isDeleted && styles.commentTextDeleted]}>
-                          {isDeleted ? 'This comment has been deleted.' : item.content}
-                        </Text>
+  const handleProfileClick = () => {
+    if (isUserPurged) return; 
+    // IF THIS IS IN COMMENT MODAL: uncomment the line below
+    // onClose(); 
+    setTimeout(() => {
+      if (user?._id === item.user?._id) {
+        navigation.navigate('YouTab'); 
+      } else {
+        navigation.navigate('OtherUserProfile', { userName: item.user.userName });
+      }
+    }, 150); 
+  };
 
-                        {!isDeleted && (
-                          <View style={styles.commentActionsFooter}>
-                            <TouchableOpacity style={styles.actionButton} onPress={() => handleVoteComment(item._id, true)}>
-                              <Ionicons name={userVote === 'like' ? "chevron-up" : "chevron-up-outline"} size={isReply ? 15 : 17} color={userVote === 'like' ? "#0088cc" : "#6B7280"} />
-                              <Text style={[styles.actionText, userVote === 'like' && styles.activeLikeText, isReply && { fontSize: 10 }]}>{item.likes?.length || 0}</Text>
-                            </TouchableOpacity>
+  return (
+    <View style={[styles.commentRowContainer, { marginLeft: displayDepth * 24 }]}>
+      {displayDepth > 0 && <View style={styles.leftLineIndicator} />}
 
-                            <TouchableOpacity style={styles.actionButton} onPress={() => handleVoteComment(item._id, false)}>
-                              <Ionicons name={userVote === 'dislike' ? "chevron-down" : "chevron-down-outline"} size={isReply ? 15 : 17} color={userVote === 'dislike' ? "#EF4444" : "#6B7280"} />
-                              <Text style={[styles.actionText, userVote === 'dislike' && styles.activeDislikeText, isReply && { fontSize: 10 }]}>{item.dislikes?.length || 0}</Text>
-                            </TouchableOpacity>
+      <View style={styles.commentContentWrapper}>
+        {displayDepth > 0 && <Text style={styles.nestingArrow}>↳ </Text>}
+        
+        <TouchableOpacity onPress={handleProfileClick} activeOpacity={0.7} disabled={isUserPurged}>
+          <Image 
+            source={{ uri: displayAvatar }} 
+            style={[styles.avatar, isReply && { width: 24, height: 24, borderRadius: 12, marginRight: 8 }, isUserPurged && { opacity: 0.5 }]} 
+          />
+        </TouchableOpacity>
+        
+        <View style={[styles.commentBubble, isReply && styles.commentBubbleReply, isDeleted && styles.commentBubbleDeleted]}>
+          <View style={styles.commentHeaderRow}>
+            
+            <TouchableOpacity 
+              style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1, marginRight: 10 }} 
+              onPress={handleProfileClick}
+              activeOpacity={0.7}
+              disabled={isUserPurged}
+            >
+              {/* THE NAME */}
+              <Text 
+                style={[
+                  { fontSize: isReply ? 12 : 14, fontWeight: '700' }, 
+                  isUserPurged ? { color: '#9CA3AF', fontStyle: 'italic' } : { color: isVerified ? '#0088cc' : '#111827' }
+                ]}
+                numberOfLines={1}
+              >
+                {displayUserName}
+              </Text>
 
-                            <TouchableOpacity style={styles.actionButton} onPress={() => { setReplyingTo(item); setEditingCommentId(null); setNewComment(""); }}>
-                              <Ionicons name="chatbubble-outline" size={isReply ? 11 : 13} color="#6B7280" />
-                              <Text style={[styles.actionText, isReply && { fontSize: 10 }]}>Reply</Text>
-                            </TouchableOpacity>
-                          </View>
-                        )}
-                      </View>
-                    </View>
-                  </View>
-                );
-              }}
+              {/* THE GUARANTEED BADGE */}
+              {isVerified && !isUserPurged && (
+                <Ionicons 
+                  name="checkmark-circle" 
+                  size={isReply ? 12 : 15} 
+                  color="#0088cc" 
+                  style={{ marginLeft: 4 }} 
+                />
+              )}
+            </TouchableOpacity>
+            
+            {isOwner && !isDeleted && (
+              <View style={styles.commentActions}>
+                <TouchableOpacity onPress={() => initiateEdit(item)} style={{ marginRight: 10 }}>
+                  <Ionicons name="pencil" size={14} color="#6B7280" />
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => handleDeleteComment(item._id)}>
+                  <Ionicons name="trash" size={14} color="#EF4444" />
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+          
+          <Text style={[styles.commentText, isReply && { fontSize: 14, lineHeight: 18 }, isDeleted && styles.commentTextDeleted]}>
+            {item.content}
+          </Text>
+
+          {/* ... Rest of the Footer logic (Likes/Dislikes) stays identical ... */}
+          {!isDeleted && (
+            <View style={styles.commentActionsFooter}>
+               <TouchableOpacity style={styles.actionButton} onPress={() => handleVoteComment(item._id, true)}>
+                  <Ionicons name={userVote === 'like' ? "chevron-up" : "chevron-up-outline"} size={isReply ? 15 : 17} color={userVote === 'like' ? "#0088cc" : "#6B7280"} />
+                  <Text style={[styles.actionText, userVote === 'like' && styles.activeLikeText, isReply && { fontSize: 10 }]}>{item.likes?.length || 0}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => handleVoteComment(item._id, false)}>
+                  <Ionicons name={userVote === 'dislike' ? "chevron-down" : "chevron-down-outline"} size={isReply ? 15 : 17} color={userVote === 'dislike' ? "#EF4444" : "#6B7280"} />
+                  <Text style={[styles.actionText, userVote === 'dislike' && styles.activeDislikeText, isReply && { fontSize: 10 }]}>{item.dislikes?.length || 0}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.actionButton} onPress={() => { setReplyingTo(item); setEditingCommentId(null); setNewComment(""); }}>
+                  <Ionicons name="chatbubble-outline" size={isReply ? 11 : 13} color="#6B7280" />
+                  <Text style={[styles.actionText, isReply && { fontSize: 10 }]}>Reply</Text>
+                </TouchableOpacity>
+            </View>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}}
               ListEmptyComponent={<Text style={styles.emptyText}>No comments yet. Be the first!</Text>}
             />
           )}
@@ -338,8 +386,11 @@ const styles = StyleSheet.create({
   commentBubbleReply: { backgroundColor: '#F1F5F9', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, borderWidth: 1, borderColor: '#E2E8F0' },
   commentBubbleDeleted: { backgroundColor: '#F3F4F6', borderStyle: 'dashed', borderWidth: 1, borderColor: '#D1D5DB' },
   commentHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  
+  userNameRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, marginRight: 10 },
+
   commentActions: { flexDirection: 'row' },
-  commentUser: { fontSize: 13, fontWeight: '700', color: '#374151' },
+  commentUser: { fontSize: 13, fontWeight: '700' },
   commentText: { fontSize: 15, color: '#111827', lineHeight: 20 },
   commentTextDeleted: { color: '#9CA3AF', fontStyle: 'italic' },
   commentActionsFooter: { flexDirection: 'row', marginTop: 8, alignItems: 'center' },

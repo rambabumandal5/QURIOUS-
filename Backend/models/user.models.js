@@ -39,7 +39,7 @@ const userSchema = new Schema(
     },
     profileUrl: {
       type: String,
-      default: "",
+      default: "https://i.sstatic.net/l60Hf.png",
     },
     refreshToken: {
       type: String,

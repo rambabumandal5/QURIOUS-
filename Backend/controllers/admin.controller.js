@@ -2,6 +2,7 @@ import { User } from "../models/user.models.js";
 import { Post } from "../models/post.models.js";
 import mongoose from "mongoose";
 import { Report } from "../models/report.models.js";
+import { Comment } from "../models/comment.models.js";
 
 export const roleVerification = async (req, res) => {
   try {
@@ -192,6 +193,27 @@ export const resolvedReport = async (req, res) => {
     return res.status(500).json({
       message:
         "Something went wrong during report resolution. Changes rolled back",
+      error: error.message,
+    });
+  }
+};
+
+// Add to admin.controller.js
+export const getPendingVerifications = async (req, res) => {
+  try {
+    const pendingUsers = await User.find({
+      verified: false,
+      verificationDoc: { $ne: "" }, // Only get users who actually uploaded a doc
+    }).select("-password -refreshToken"); // Exclude sensitive data
+
+    return res.status(200).json({
+      message: "Pending verifications fetched successfully",
+      count: pendingUsers.length,
+      users: pendingUsers,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: "Something went wrong fetching pending verifications",
       error: error.message,
     });
   }

@@ -1,8 +1,11 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useContext } from 'react';
 import { Animated, View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createStackNavigator } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
+
+// Import Auth context to guard navigation paths
+import { AuthContext } from '../context/AuthContext';
 
 // Import screens using your exact folder path structure
 import HomeScreen from '../screens/HomeScreen';
@@ -12,13 +15,16 @@ import CreateScreen from '../screens/CreateScreen';
 import OtherUserProfileScreen from '../screens/OtherUserProfileScreen'; 
 import SinglePostScreen from '../screens/singlePostScreen'; 
 
-// 🔥 IMPORT YOUR MESSAGING SCREENS FOR TAB DIRECT ACCESS
+// Import messaging screens
 import ChatListScreen from '../screens/ChatListScreen';
 import ChatScreen from '../screens/ChatScreen';
 
+// 🔥 NEW: Import Admin Dashboard
+import AdminDashboardScreen from '../screens/AdminDashboardScreen';
+
 const Tab = createBottomTabNavigator();
 const ProfileStack = createStackNavigator();
-const MessageStack = createStackNavigator(); // 🔥 Stack for message navigation context
+const MessageStack = createStackNavigator(); 
 const RootStack = createStackNavigator(); 
 
 function ProfileStackNavigator() {
@@ -30,7 +36,6 @@ function ProfileStackNavigator() {
   );
 }
 
-// 🔥 Message Stack so navigating between List and Screen maintains deep nesting context
 function MessageStackNavigator() {
   return (
     <MessageStack.Navigator screenOptions={{ headerShown: false }}>
@@ -40,26 +45,22 @@ function MessageStackNavigator() {
   );
 }
 
-// FIXED ANIMATION COMPONENT
 const PaytmTabButton = (props) => {
   const { children, onPress, accessibilityState } = props;
   const focused = accessibilityState?.selected ?? false;
-  
-  // Initialize Animated Value safely
   const animationValue = useRef(new Animated.Value(focused ? 1 : 0)).current;
 
   useEffect(() => {
     Animated.spring(animationValue, {
       toValue: focused ? 1 : 0,
-      useNativeDriver: true, // MUST be true for transform animations (translateY)
+      useNativeDriver: true,
       friction: 6,
       tension: 45,
     }).start();
   }, [focused, animationValue]);
 
-  // ✅ FIX: Fixed range values to shift between standard 0 and active 1 states smoothly
   const translateY = animationValue.interpolate({
-    inputRange: [0, 1],
+    inputRange:[0,0],
     outputRange: [0, -12], 
   });
 
@@ -118,7 +119,7 @@ function MainTabNavigator() {
 
       <Tab.Screen 
         name="MessageTab" 
-        component={MessageStackNavigator} // ✅ FIX: Swapped to custom Messaging flow stack 
+        component={MessageStackNavigator} 
         options={{ 
           tabBarIcon: ({ focused }) => (
             <Ionicons 
@@ -135,6 +136,8 @@ function MainTabNavigator() {
 }
 
 export default function BottomTabNavigator() {
+  const { isAdmin } = useContext(AuthContext);
+
   return (
     <RootStack.Navigator screenOptions={{ headerShown: false }}>
       <RootStack.Screen name="MainTabs" component={MainTabNavigator} />
@@ -151,6 +154,20 @@ export default function BottomTabNavigator() {
         name="SinglePostScreen" 
         component={SinglePostScreen} 
       />
+
+      {/* 🔥 NAVIGATION GUARD: Changed name to AdminDashboardScreen */}
+      {isAdmin && (
+        <RootStack.Screen 
+          name="AdminDashboardScreen" 
+          component={AdminDashboardScreen} 
+          options={{ 
+            headerShown: true, 
+            title: 'Moderation Control Hub',
+            headerTintColor: '#fff',
+            headerStyle: { backgroundColor: '#1E293B' }
+          }} 
+        />
+      )}
     </RootStack.Navigator>
   );
 }

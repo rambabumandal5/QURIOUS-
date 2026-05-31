@@ -79,6 +79,16 @@ adminRouter.delete(
   deleteUserProfile,
 );
 
+// Add to admin.route.js (under USER ADMINISTRATION)
+import { getPendingVerifications } from "../controllers/admin.controller.js"; // don't forget to import it!
+
+adminRouter.get(
+  "/pendingVerifications",
+  verifyJWT,
+  adminMiddleware,
+  getPendingVerifications
+);
+
 // ==========================================
 // REPORT ADMINISTRATION
 // ==========================================

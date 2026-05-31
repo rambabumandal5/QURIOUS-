@@ -23,33 +23,26 @@ export const getOnePost = async (req, res) => {
     });
   }
 };
-
+ 
 export const getAllPost = async (req, res) => {
   try {
     const { category } = req.query;
     let query = {};
-    if (category && category !== "All" && category !== "Latest") {
+    if (category && category !== 'All') {
       query.category = category;
     }
 
-    // 🚨 CHANGED REGION: Added "accountType" to the user populate chain here as well
     const posts = await Post.find(query)
       .sort({ createdAt: -1 })
-      .populate("user", "userName name profileUrl accountType")
-      .populate("comments");
-    // 🚨 END OF CHANGED REGION
+      // 🔥 THE FIX: Explicitly request 'verified' in the populate string
+      .populate('user', 'name userName profileUrl verified accountType') 
+      .populate('comments'); 
 
-    return res
-      .status(200)
-      .json({ message: "Post found successfully", posts: posts });
+    return res.status(200).json({ posts });
   } catch (error) {
-    return res.status(500).json({
-      message: "Something went wrong from getAllPost",
-      error: error.message,
-    });
+    return res.status(500).json({ message: "Failed to fetch posts" });
   }
 };
-
 export const uploadPost = async (req, res) => {
   try {
     const userId = req.userId;

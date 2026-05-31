@@ -140,25 +140,39 @@ export const deleteComment = async (req, res) => {
   try {
     const { commentId } = req.params;
     
-    // Instead of findByIdAndDelete or nullifying the user:
-    const updatedComment = await Comment.findOneAndUpdate(
-      { _id: commentId, user: req.userId }, // Ensure they own the comment
-      { 
-        content: "This comment was deleted.", // Update the text
-        // Do NOT touch or remove the 'user' field
-      },
-      { new: true }
-    );
-
-    if (!updatedComment) {
-      return res.status(404).json({ message: "Comment not found or unauthorized" });
+    // 1. Find the comment
+    const comment = await Comment.findById(commentId);
+    if (!comment) {
+      return res.status(404).json({ message: "Comment not found" });
     }
 
-    return res.status(200).json({ 
-      message: "Comment deleted successfully",
-      comment: updatedComment
-    });
+    // 🔥 FIX: Allow deletion if the user is the author OR an admin
+    const isAuthor = comment.user.toString() === req.user._id.toString();
+    const isAdmin = req.user.accountType === "admin";
+
+    if (!isAuthor && !isAdmin) {
+      return res.status(403).json({ 
+        message: "Unauthorized: You can only delete your own comments." 
+      });
+    }
+
+    // 2. Delete the comment
+    await Comment.findByIdAndDelete(commentId);
+
+    // 3. Remove the comment ID from the parent Post array
+    if (comment.post) {
+      // Assuming you imported Post model at the top of this file
+      await Post.findByIdAndUpdate(comment.post, {
+        $pull: { comments: commentId }
+      });
+    }
+
+    return res.status(200).json({ message: "Comment deleted successfully" });
+
   } catch (error) {
-    return res.status(500).json({ message: "Error deleting comment", error: error.message });
+    return res.status(500).json({ 
+      message: "Something went wrong deleting the comment", 
+      error: error.message 
+    });
   }
 };

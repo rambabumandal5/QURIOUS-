@@ -15,8 +15,9 @@ import { Ionicons } from "@expo/vector-icons";
 import api from "../services/api";
 import { AuthContext } from "../context/AuthContext";
 
-// 🎯 IMPORTING YOUR CUSTOM MESSAGE BUBBLE!
+// 🎯 IMPORT CUSTOM COMPONENTS & UTILITIES
 import MessageBubble from "../components/MessageBubble";
+import { io } from "socket.io-client"; // <-- Added Socket.io client import
 
 export default function ChatScreen({ route, navigation }) {
   const {
@@ -34,7 +35,7 @@ export default function ChatScreen({ route, navigation }) {
   const activeTargetId =
     typeof targetUserId === "string" ? targetUserId : targetUser?._id || null;
 
-  // Automatically hides the bottom tab bar layout when this screen mounts
+  // 1. Manage bottom tab bar layout visibility
   useEffect(() => {
     const parent = navigation.getParent();
     if (parent) {
@@ -52,6 +53,7 @@ export default function ChatScreen({ route, navigation }) {
     };
   }, [navigation]);
 
+  // 2. HTTP Fetch for initial historical messages
   useEffect(() => {
     if (!activeTargetId) {
       alert("Error: Missing user information to load chat.");
@@ -73,6 +75,40 @@ export default function ChatScreen({ route, navigation }) {
     fetchChatHistory();
   }, [activeTargetId]);
 
+  // 🔥 3. REAL-TIME ENGINE: Socket Connection and event listeners
+  useEffect(() => {
+    if (!currentUser?._id || !activeTargetId) return;
+
+    // NOTE: Replace the string below with your server's backend URL.
+    // If testing on a physical mobile device, use your machine's Local IP address (e.g., 'http://192.168.x.x:5000')
+    const BACKEND_URL = "http://YOUR_BACKEND_IP_OR_URL:5000";
+
+    // Initialize socket client connection, forwarding the user ID to match server-side mapping requirements
+    const socket = io(BACKEND_URL, {
+      query: { userId: currentUser._id },
+    });
+
+    // Handle real-time incoming messages dispatched from the server backend
+    socket.on("newMessage", (newMessage) => {
+      // Validate that the arriving message belongs to this current active single conversation instance
+      if (newMessage.sender === activeTargetId) {
+        setMessages((prev) => [...prev, newMessage]);
+
+        // Push view scroll area forward downward matching content addition
+        setTimeout(() => {
+          flatListRef.current?.scrollToEnd({ animated: true });
+        }, 100);
+      }
+    });
+
+    // Cleanup active client subscriptions on screen destruction/unmount
+    return () => {
+      socket.off("newMessage");
+      socket.disconnect();
+    };
+  }, [currentUser?._id, activeTargetId]);
+
+  // 4. Send operational text bubble handling
   const handleSend = async () => {
     if (!text.trim() || !activeTargetId) return;
 
@@ -120,12 +156,10 @@ export default function ChatScreen({ route, navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      {/* 🛠️ FIXED: Added 'height' behavior for Android and fine-tuned offsets */}
       <KeyboardAvoidingView
         style={styles.mainLayout}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        // 👇 Change the 90 to 0
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+        keyboardVerticalOffset={0}
       >
         <View style={styles.header}>
           <TouchableOpacity

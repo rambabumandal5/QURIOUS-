@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -32,7 +33,6 @@ export default function OtherUserProfileScreen() {
   const [followerCount, setFollowerCount] = useState(0);
   const [followLoading, setFollowLoading] = useState(false);
 
-  // State to manage loading indicator for the message button
   const [isStartingChat, setIsStartingChat] = useState(false);
 
   useEffect(() => {
@@ -54,15 +54,9 @@ export default function OtherUserProfileScreen() {
 
         setProfileUser(fetchedUser);
 
-        // 🔥 THE FIX: Strictly filter out where p.anonymous is true
         const publicPosts = allPosts.filter((p) => {
-          // 1. Does the post belong to the user profile we are viewing?
           const isOurs = p.user?._id === fetchedUser._id;
-
-          // 2. Is the post explicitly marked as anonymous?
           const isAnonymous = p.anonymous === true;
-
-          // 3. Only keep the post if it is theirs AND it is NOT anonymous
           return isOurs && !isAnonymous;
         });
 
@@ -155,14 +149,22 @@ export default function OtherUserProfileScreen() {
     if (!profileUser) return null;
 
     return (
-      <View style={styles.header}>
-        <View style={styles.profileRow}>
-          <Image
-            source={{
-              uri: profileUser.profileUrl || "https://via.placeholder.com/150",
-            }}
-            style={styles.avatar}
-          />
+      <View style={styles.headerContainer}>
+        {/* Profile Info Row */}
+        <View style={styles.profileMainRow}>
+          <View style={styles.avatarContainer}>
+            <Image
+              source={{
+                uri:
+                  profileUser.profileUrl ||
+                  "https://ui-avatars.com/api/?name=" +
+                    profileUser.userName +
+                    "&background=F2F2F7&color=000",
+              }}
+              style={styles.avatar}
+            />
+          </View>
+
           <View style={styles.statsContainer}>
             <View style={styles.statBox}>
               <Text style={styles.statNumber}>{userPosts.length}</Text>
@@ -175,48 +177,46 @@ export default function OtherUserProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.bioContainer}>
+        {/* Bio Section */}
+        <View style={styles.bioSection}>
           <View style={styles.nameRow}>
             <Text style={styles.name}>{profileUser.name || "Unknown"}</Text>
-            {profileUser?.verified ? (
-              <View style={styles.verifiedBadge}>
-                <Ionicons name="checkmark-circle" size={14} color="#fff" />
-                <Text style={styles.verifiedText}>Verified</Text>
-              </View>
-            ) : (
-              <View style={styles.unverifiedBadge}>
-                <Ionicons
-                  name="alert-circle-outline"
-                  size={12}
-                  color="#7f8c8d"
-                />
-                <Text style={styles.unverifiedText}>Unverified</Text>
-              </View>
+            {profileUser?.verified && (
+              <Ionicons
+                name="checkmark-circle"
+                size={16}
+                color="#0084FF"
+                style={styles.verifiedIcon}
+              />
             )}
           </View>
 
-          <Text style={styles.bio}>{profileUser.profession || ""}</Text>
+          {profileUser.profession ? (
+            <Text style={styles.professionText}>{profileUser.profession}</Text>
+          ) : null}
         </View>
 
-        <View style={styles.buttonRow}>
+        {/* Action Buttons */}
+        <View style={styles.actionButtonsRow}>
           <TouchableOpacity
             style={[
-              styles.actionBtn,
-              isFollowing ? styles.followingBtn : styles.followBtn,
+              styles.primaryBtn,
+              isFollowing ? styles.btnFollowing : styles.btnFollow,
             ]}
             onPress={handleFollowToggle}
             disabled={followLoading}
+            activeOpacity={0.8}
           >
             {followLoading ? (
               <ActivityIndicator
                 size="small"
-                color={isFollowing ? "#1a1a1a" : "#fff"}
+                color={isFollowing ? "#1C1E21" : "#ffffff"}
               />
             ) : (
               <Text
                 style={[
-                  styles.btnText,
-                  isFollowing ? styles.followingText : styles.followText,
+                  styles.primaryBtnText,
+                  isFollowing ? styles.textFollowing : styles.textFollow,
                 ]}
               >
                 {isFollowing ? "Following" : "Follow"}
@@ -225,21 +225,23 @@ export default function OtherUserProfileScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={styles.actionBtnOutline}
+            style={styles.secondaryBtn}
             onPress={handleStartChat}
             disabled={isStartingChat}
+            activeOpacity={0.8}
           >
             {isStartingChat ? (
-              <ActivityIndicator size="small" color="#1a1a1a" />
+              <ActivityIndicator size="small" color="#1C1E21" />
             ) : (
-              <Text style={styles.btnTextOutline}>Message</Text>
+              <Text style={styles.secondaryBtnText}>Message</Text>
             )}
           </TouchableOpacity>
         </View>
 
-        <View style={styles.tabContainer}>
-          <View style={styles.tabActive}>
-            <Ionicons name="grid-outline" size={24} color="#0088cc" />
+        {/* Tabs */}
+        <View style={styles.tabBar}>
+          <View style={styles.tabItemActive}>
+            <Ionicons name="grid-outline" size={24} color="#1C1E21" />
           </View>
         </View>
       </View>
@@ -255,32 +257,45 @@ export default function OtherUserProfileScreen() {
 
   if (loading) {
     return (
-      <View style={styles.loadingCenter}>
-        <ActivityIndicator size="large" color="#0088cc" />
+      <View style={styles.centerScreen}>
+        <ActivityIndicator size="large" color="#0084FF" />
       </View>
     );
   }
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.topNav}>
+      {/* Custom Navigation Bar */}
+      <View style={styles.navBar}>
         <TouchableOpacity
           onPress={() => navigation.goBack()}
-          style={styles.backBtn}
+          hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+          style={styles.navIcon}
         >
-          <Ionicons name="arrow-back" size={28} color="#1a1a1a" />
+          <Ionicons name="chevron-back" size={28} color="#1C1E21" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>{profileUser?.userName}</Text>
-        <TouchableOpacity style={styles.moreIcon}>
-          <Ionicons name="ellipsis-horizontal" size={24} color="#1a1a1a" />
+
+        <View style={styles.navTitleContainer}>
+          <Text style={styles.navTitle} numberOfLines={1}>
+            {profileUser?.userName}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          hitSlop={{ top: 15, bottom: 15, left: 15, right: 15 }}
+          style={styles.navIcon}
+        >
+          <Ionicons name="ellipsis-horizontal" size={24} color="#1C1E21" />
         </TouchableOpacity>
       </View>
 
+      {/* Main Content */}
       <FlatList
         data={userPosts}
         keyExtractor={(item) => item._id}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={renderHeader}
+        contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
           <TouchableOpacity
             activeOpacity={0.9}
@@ -294,9 +309,15 @@ export default function OtherUserProfileScreen() {
           </TouchableOpacity>
         )}
         ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Ionicons name="camera-outline" size={50} color="#ccc" />
-            <Text style={styles.emptyText}>No posts yet.</Text>
+          <View style={styles.emptyStateContainer}>
+            <View style={styles.emptyIconCircle}>
+              <Ionicons name="camera-outline" size={36} color="#8E8E93" />
+            </View>
+            <Text style={styles.emptyStateTitle}>No Posts Yet</Text>
+            <Text style={styles.emptyStateSub}>
+              When {profileUser?.name?.split(" ")[0] || "this user"} posts, it
+              will show up here.
+            </Text>
           </View>
         }
       />
@@ -305,114 +326,200 @@ export default function OtherUserProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff" },
-  loadingCenter: { flex: 1, justifyContent: "center", alignItems: "center" },
-  topNav: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
+  container: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
   },
-  backBtn: { padding: 4 },
-  moreIcon: { padding: 4 },
-  headerTitle: { fontSize: 18, fontWeight: "800", color: "#1a1a1a" },
-  header: { padding: 20, borderBottomWidth: 1, borderBottomColor: "#f0f0f0" },
-  profileRow: {
+  centerScreen: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#FFFFFF",
+  },
+
+  // Navigation Bar
+  navBar: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    paddingHorizontal: 16,
+    height: 52,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#E5E5EA",
+  },
+  navIcon: {
+    width: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  navTitleContainer: {
+    flex: 1,
+    alignItems: "center",
+    paddingHorizontal: 10,
+  },
+  navTitle: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: "#1C1E21",
+    letterSpacing: -0.4,
+  },
+
+  // Header Section
+  headerContainer: {
+    paddingTop: 16,
+    backgroundColor: "#FFFFFF",
+  },
+  profileMainRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
+  avatarContainer: {
+    marginRight: 24,
   },
   avatar: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: "#eee",
-    borderWidth: 2,
-    borderColor: "#e0e0e0",
+    width: 86,
+    height: 86,
+    borderRadius: 43,
+    backgroundColor: "#F2F2F7",
+    borderWidth: 1,
+    borderColor: "#E5E5EA",
   },
   statsContainer: {
-    flexDirection: "row",
     flex: 1,
-    justifyContent: "space-evenly",
-    marginLeft: 20,
+    flexDirection: "row",
+    justifyContent: "space-around",
+    paddingRight: 10,
   },
-  statBox: { alignItems: "center" },
-  statNumber: { fontSize: 20, fontWeight: "bold", color: "#1a1a1a" },
-  statLabel: { fontSize: 14, color: "#666", marginTop: 2 },
-  bioContainer: { marginTop: 15, paddingHorizontal: 5 },
+  statBox: {
+    alignItems: "center",
+  },
+  statNumber: {
+    fontSize: 19,
+    fontWeight: "700",
+    color: "#1C1E21",
+    marginBottom: 2,
+  },
+  statLabel: {
+    fontSize: 13,
+    color: "#65676B",
+    fontWeight: "500",
+  },
+
+  // Bio Section
+  bioSection: {
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
   nameRow: {
     flexDirection: "row",
     alignItems: "center",
-    flexWrap: "wrap",
-    gap: 6,
-    marginBottom: 2,
+    marginBottom: 4,
   },
-  name: { fontSize: 18, fontWeight: "bold", color: "#1a1a1a" },
-  verifiedBadge: {
+  name: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#1C1E21",
+  },
+  verifiedIcon: {
+    marginLeft: 4,
+    marginTop: 2,
+  },
+  professionText: {
+    fontSize: 14,
+    color: "#4A4A4C",
+    lineHeight: 20,
+  },
+
+  // Action Buttons
+  actionButtonsRow: {
     flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#0088cc",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 10,
-    gap: 2,
+    paddingHorizontal: 16,
+    gap: 10,
+    marginBottom: 20,
   },
-  verifiedText: { color: "#fff", fontSize: 10, fontWeight: "700" },
-  unverifiedBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#f0f0f0",
-    borderWidth: 1,
-    borderColor: "#e0e0e0",
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 10,
-    gap: 2,
-  },
-  unverifiedText: { color: "#7f8c8d", fontSize: 10, fontWeight: "600" },
-  bio: { fontSize: 15, color: "#444", lineHeight: 20, marginTop: 4 },
-  buttonRow: { flexDirection: "row", marginTop: 20, gap: 10 },
-  actionBtn: {
+  primaryBtn: {
     flex: 1,
-    paddingVertical: 10,
+    height: 40,
     borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  btnFollow: {
+    backgroundColor: "#0084FF",
+  },
+  btnFollowing: {
+    backgroundColor: "#F2F2F7",
+  },
+  primaryBtnText: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  textFollow: {
+    color: "#FFFFFF",
+  },
+  textFollowing: {
+    color: "#1C1E21",
+  },
+  secondaryBtn: {
+    flex: 1,
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: "#F2F2F7",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  secondaryBtnText: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#1C1E21",
+  },
+
+  // Tab Bar
+  tabBar: {
+    flexDirection: "row",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#E5E5EA",
+  },
+  tabItemActive: {
+    flex: 1,
+    alignItems: "center",
+    paddingVertical: 12,
+    borderBottomWidth: 1.5,
+    borderBottomColor: "#1C1E21",
+  },
+
+  // List & Empty State
+  listContent: {
+    paddingBottom: 40,
+  },
+  emptyStateContainer: {
     alignItems: "center",
     justifyContent: "center",
+    paddingTop: 60,
+    paddingHorizontal: 30,
   },
-  followBtn: { backgroundColor: "#0088cc" },
-  followingBtn: { backgroundColor: "#f0f0f0" },
-  followText: { fontWeight: "700", fontSize: 15, color: "#fff" },
-  followingText: { fontWeight: "700", fontSize: 15, color: "#1a1a1a" },
-  actionBtnOutline: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
+  emptyIconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 2,
+    borderColor: "#1C1E21",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: "#d0d0d0",
-    backgroundColor: "#fff",
+    marginBottom: 16,
   },
-  btnTextOutline: { fontWeight: "700", fontSize: 15, color: "#1a1a1a" },
-  tabContainer: {
-    flexDirection: "row",
-    width: "100%",
-    justifyContent: "space-around",
-    marginTop: 20,
-    borderTopWidth: 1,
-    borderTopColor: "#f0f0f0",
-    paddingTop: 15,
+  emptyStateTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#1C1E21",
+    marginBottom: 8,
   },
-  tabActive: {
-    borderBottomWidth: 2,
-    borderBottomColor: "#0088cc",
-    paddingBottom: 10,
-    width: 60,
-    alignItems: "center",
+  emptyStateSub: {
+    fontSize: 14,
+    color: "#8E8E93",
+    textAlign: "center",
+    lineHeight: 20,
   },
-  emptyState: { alignItems: "center", marginTop: 50 },
-  emptyText: { color: "#888", fontSize: 16, marginTop: 10, fontWeight: "500" },
 });

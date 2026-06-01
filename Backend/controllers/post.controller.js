@@ -5,12 +5,10 @@ export const getOnePost = async (req, res) => {
   try {
     const { postId } = req.params;
 
-    // 🚨 CHANGED REGION: Added "accountType" to the populate selection string
     const postById = await Post.findById(postId).populate(
       "user",
       "userName name profileUrl accountType",
     );
-    // 🚨 END OF CHANGED REGION
 
     if (!postById) return res.status(404).json({ message: "Post not found" });
     return res
@@ -23,26 +21,36 @@ export const getOnePost = async (req, res) => {
     });
   }
 };
- 
+
+// 🔥 FIXED: Added search parameter to natively query MongoDB for title/content
 export const getAllPost = async (req, res) => {
   try {
-    const { category } = req.query;
+    const { category, search } = req.query;
     let query = {};
-    if (category && category !== 'All') {
+
+    if (category && category !== "All") {
       query.category = category;
+    }
+
+    if (search) {
+      query.$or = [
+        { title: { $regex: search, $options: "i" } },
+        { content: { $regex: search, $options: "i" } },
+      ];
+      query.anonymous = false; // Exclude anonymous posts from search results
     }
 
     const posts = await Post.find(query)
       .sort({ createdAt: -1 })
-      // 🔥 THE FIX: Explicitly request 'verified' in the populate string
-      .populate('user', 'name userName profileUrl verified accountType') 
-      .populate('comments'); 
+      .populate("user", "name userName profileUrl verified accountType")
+      .populate("comments");
 
     return res.status(200).json({ posts });
   } catch (error) {
     return res.status(500).json({ message: "Failed to fetch posts" });
   }
 };
+
 export const uploadPost = async (req, res) => {
   try {
     const userId = req.userId;
@@ -128,6 +136,3 @@ export const editPost = async (req, res) => {
     });
   }
 };
-
-// export const toggleLike = async (req, res) => { ... };
-// export const reportPost = async (req, res) => { ... };

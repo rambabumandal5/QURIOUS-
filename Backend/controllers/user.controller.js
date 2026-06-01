@@ -34,7 +34,6 @@ export const userSignUp = async (req, res) => {
     const profileImageLocalPath = req.files?.profileImage?.[0]?.path;
     const documentLocalPath = req.files?.document?.[0]?.path;
 
-    // 🔥 FIX: Set to undefined so Mongoose falls back to your schema default URL
     let finalProfileUrl = undefined;
     let verificationDocUrl = "";
 
@@ -60,7 +59,7 @@ export const userSignUp = async (req, res) => {
       profession,
       accountType,
       verified,
-      profileUrl: finalProfileUrl, // Passing undefined here activates the schema default
+      profileUrl: finalProfileUrl,
       verificationDoc: verificationDocUrl,
     });
 
@@ -187,23 +186,23 @@ export const getUserProfile = async (req, res) => {
   }
 };
 
+// 🔥 FIXED: Combined query logic so Mongoose doesn't return empty results
 export const getAllUsers = async (req, res) => {
   try {
     const { search } = req.query;
-    let query = {};
+
+    // Always start by excluding the current user
+    let query = { _id: { $ne: req.userId } };
 
     if (search) {
-      query = {
-        $or: [
-          { name: { $regex: search, $options: "i" } },
-          { userName: { $regex: search, $options: "i" } },
-          { profession: { $regex: search, $options: "i" } },
-        ],
-      };
+      query.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { userName: { $regex: search, $options: "i" } },
+        { profession: { $regex: search, $options: "i" } },
+      ];
     }
 
     const users = await User.find(query)
-      .find({ _id: { $ne: req.userId } })
       .select("-password -refreshToken")
       .limit(20);
 

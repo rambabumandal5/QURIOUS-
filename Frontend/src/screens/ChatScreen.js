@@ -9,13 +9,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Image,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import api from "../services/api";
 import { AuthContext } from "../context/AuthContext";
-
-// 🎯 IMPORT CUSTOM COMPONENTS & UTILITIES
 import MessageBubble from "../components/MessageBubble";
 import { io } from "socket.io-client";
 
@@ -35,7 +34,6 @@ export default function ChatScreen({ route, navigation }) {
   const activeTargetId =
     typeof targetUserId === "string" ? targetUserId : targetUser?._id || null;
 
-  // 1. Automatically hides the bottom tab bar layout when this screen mounts
   useEffect(() => {
     const parent = navigation.getParent();
     if (parent) {
@@ -43,7 +41,6 @@ export default function ChatScreen({ route, navigation }) {
         tabBarStyle: { display: "none" },
       });
     }
-
     return () => {
       if (parent) {
         parent.setOptions({
@@ -53,7 +50,6 @@ export default function ChatScreen({ route, navigation }) {
     };
   }, [navigation]);
 
-  // 2. HTTP Fetch for initial historical messages
   useEffect(() => {
     if (!activeTargetId) {
       alert("Error: Missing user information to load chat.");
@@ -75,20 +71,16 @@ export default function ChatScreen({ route, navigation }) {
     fetchChatHistory();
   }, [activeTargetId]);
 
-  // 🔥 3. REAL-TIME ENGINE: Socket Connection and event listeners
   useEffect(() => {
     if (!currentUser?._id || !activeTargetId) return;
 
-    // ⚡ MATCHED TO YOUR EXACT NETWORK IP
     const BACKEND_URL = "http://172.20.10.3:5000";
 
-    // Initialize socket client connection with mandatory websocket transports for React Native stability
     const socket = io(BACKEND_URL, {
       query: { userId: currentUser._id },
       transports: ["websocket"],
     });
 
-    // Debugging logs visible in your Metro Bundler terminal
     socket.on("connect", () => {
       console.log("✅ Socket Connected successfully! Session ID:", socket.id);
     });
@@ -97,16 +89,12 @@ export default function ChatScreen({ route, navigation }) {
       console.log("❌ Socket Connection Error:", error.message);
     });
 
-    // Handle real-time incoming messages dispatched from the server backend
     socket.on("newMessage", (newMessage) => {
       console.log("📨 Live socket message received:", newMessage);
 
-      // Validate that the arriving message belongs to this active single conversation instance
-      // Using String() handles comparison safety against MongoDB ObjectIds
       if (String(newMessage.sender) === String(activeTargetId)) {
         setMessages((prev) => [...prev, newMessage]);
 
-        // Push view scroll area forward downward matching content addition
         setTimeout(() => {
           flatListRef.current?.scrollToEnd({ animated: true });
         }, 100);
@@ -115,7 +103,6 @@ export default function ChatScreen({ route, navigation }) {
       }
     });
 
-    // Cleanup active client subscriptions on screen destruction/unmount
     return () => {
       socket.off("connect");
       socket.off("connect_error");
@@ -124,7 +111,6 @@ export default function ChatScreen({ route, navigation }) {
     };
   }, [currentUser?._id, activeTargetId]);
 
-  // 4. Send operational text bubble handling
   const handleSend = async () => {
     if (!text.trim() || !activeTargetId) return;
 
@@ -157,7 +143,8 @@ export default function ChatScreen({ route, navigation }) {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#0088cc" />
+        <ActivityIndicator size="large" color="#0084FF" />
+        <Text style={styles.loadingText}>Loading chat...</Text>
       </View>
     );
   }
@@ -170,6 +157,10 @@ export default function ChatScreen({ route, navigation }) {
     }
   }
 
+  const defaultPfp = `https://ui-avatars.com/api/?name=${encodeURIComponent(headerTitleText)}&background=0084FF&color=fff&size=100`;
+  const avatarUrl = targetUser?.profileUrl || defaultPfp;
+  const hasText = text.trim().length > 0;
+
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
       <KeyboardAvoidingView
@@ -181,11 +172,32 @@ export default function ChatScreen({ route, navigation }) {
           <TouchableOpacity
             onPress={() => navigation.goBack()}
             style={styles.backBtn}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="arrow-back" size={24} color="#1a1a1a" />
+            <Ionicons name="chevron-back" size={28} color="#0084FF" />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>{headerTitleText}</Text>
-          <View style={{ width: 24 }} />
+
+          {/* Made Header User Info Clickable - FIXED to use userName */}
+          <TouchableOpacity
+            style={styles.headerUserInfo}
+            activeOpacity={0.7}
+            onPress={() => {
+              if (targetUser?.userName) {
+                navigation.navigate("OtherUserProfileScreen", {
+                  userName: targetUser.userName,
+                });
+              } else {
+                alert("Cannot load profile: Username missing.");
+              }
+            }}
+          >
+            <Image source={{ uri: avatarUrl }} style={styles.headerAvatar} />
+            <Text style={styles.headerTitle} numberOfLines={1}>
+              {headerTitleText}
+            </Text>
+          </TouchableOpacity>
+
+          <View style={styles.spacer} />
         </View>
 
         <FlatList
@@ -204,17 +216,27 @@ export default function ChatScreen({ route, navigation }) {
         />
 
         <View style={styles.inputContainer}>
-          <TextInput
-            style={styles.input}
-            placeholder="Type a message..."
-            placeholderTextColor="#8e8e93"
-            value={text}
-            onChangeText={setText}
-            multiline
-          />
-          <TouchableOpacity style={styles.sendBtn} onPress={handleSend}>
-            <Ionicons name="send" size={20} color="#fff" />
-          </TouchableOpacity>
+          <View style={styles.inputWrapper}>
+            <TextInput
+              style={styles.input}
+              placeholder="Message..."
+              placeholderTextColor="#8E8E93"
+              value={text}
+              onChangeText={setText}
+              multiline
+            />
+            <TouchableOpacity
+              style={[styles.sendBtn, !hasText && styles.sendBtnDisabled]}
+              onPress={handleSend}
+              disabled={!hasText}
+            >
+              <Ionicons
+                name="arrow-up"
+                size={18}
+                color={hasText ? "#fff" : "#8E8E93"}
+              />
+            </TouchableOpacity>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -222,49 +244,111 @@ export default function ChatScreen({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#f9f9f9" },
-  mainLayout: { flex: 1 },
-  center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  container: {
+    flex: 1,
+    backgroundColor: "#ffffff",
+  },
+  mainLayout: {
+    flex: 1,
+  },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#ffffff",
+  },
+  loadingText: {
+    marginTop: 12,
+    color: "#8E8E93",
+    fontSize: 15,
+    fontWeight: "500",
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 15,
-    paddingVertical: 12,
-    backgroundColor: "#fff",
-    borderBottomWidth: 1,
-    borderBottomColor: "#f0f0f0",
+    paddingHorizontal: 8,
+    paddingVertical: 10,
+    backgroundColor: "rgba(255, 255, 255, 0.98)",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#E5E5EA",
+    zIndex: 10,
   },
-  backBtn: { padding: 4 },
-  headerTitle: { fontSize: 16, fontWeight: "700", color: "#1a1a1a" },
-  chatList: { flex: 1 },
-  listContent: { paddingHorizontal: 15, paddingVertical: 10, gap: 10 },
-  inputContainer: {
+  backBtn: {
+    padding: 4,
+    marginRight: 4,
+  },
+  headerUserInfo: {
+    flex: 1,
     flexDirection: "row",
-    padding: 10,
-    backgroundColor: "#fff",
     alignItems: "center",
-    borderTopWidth: 1,
-    borderTopColor: "#e0e0e0",
-    paddingBottom: Platform.OS === "ios" ? 10 : 15,
+  },
+  headerAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginRight: 10,
+    backgroundColor: "#F2F2F7",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "#E5E5EA",
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: "600",
+    color: "#000000",
+    letterSpacing: -0.4,
+    flex: 1,
+  },
+  spacer: {
+    width: 32,
+  },
+  chatList: {
+    flex: 1,
+    backgroundColor: "#ffffff",
+  },
+  listContent: {
+    paddingHorizontal: 12,
+    paddingVertical: 16,
+    gap: 8,
+  },
+  inputContainer: {
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: Platform.OS === "ios" ? 12 : 16,
+    backgroundColor: "#ffffff",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#E5E5EA",
+  },
+  inputWrapper: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    backgroundColor: "#F2F2F7",
+    borderRadius: 24,
+    paddingLeft: 16,
+    paddingRight: 6,
+    paddingTop: 4,
+    paddingBottom: 4,
+    minHeight: 44,
   },
   input: {
     flex: 1,
-    backgroundColor: "#f0f0f0",
-    borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    fontSize: 15,
-    maxHeight: 100,
-    marginRight: 10,
-    color: "#1a1a1a",
+    fontSize: 16,
+    color: "#000000",
+    maxHeight: 120,
+    paddingTop: 8,
+    paddingBottom: 8,
+    marginRight: 8,
   },
   sendBtn: {
-    backgroundColor: "#0088cc",
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    backgroundColor: "#0084FF",
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
+    marginBottom: 2,
+  },
+  sendBtnDisabled: {
+    backgroundColor: "#E5E5EA",
   },
 });

@@ -138,6 +138,7 @@ export default function HomeScreen({ navigation }) {
       <CustomHeader
         onMenuPress={() => setIsDrawerVisible(true)}
         onCreatePress={() => navigation.navigate("CreateScreen")}
+        onSearchPress={() => navigation.navigate("Search")} // <-- NEW LINE ADDED HERE
       />
 
       {loading ? (
@@ -159,7 +160,6 @@ export default function HomeScreen({ navigation }) {
               onPostDeleted={(deletedId) => {
                 setPosts((prev) => prev.filter((p) => p._id !== deletedId));
               }}
-              // 🌟 NEW: Captures edited fields and overwrites them instantly in the UI state
               onPostUpdated={(updatedPost) => {
                 setPosts((prev) =>
                   prev.map((p) =>
@@ -192,7 +192,7 @@ export default function HomeScreen({ navigation }) {
 
       <CustomDrawer
         visible={isDrawerVisible}
-        activeCategory={activeCategory} // Pass down state highlight context
+        activeCategory={activeCategory}
         onClose={() => setIsDrawerVisible(false)}
         onSelectCategory={(category) => {
           setActiveCategory(category);

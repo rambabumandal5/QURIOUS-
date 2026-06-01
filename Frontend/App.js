@@ -16,9 +16,9 @@ import SignupScreen from "./src/screens/SignupScreen";
 import ChatListScreen from "./src/screens/ChatListScreen";
 import ChatScreen from "./src/screens/ChatScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
+import OtherUserProfileScreen from "./src/screens/OtherUserProfileScreen"; // <-- ADDED THIS IMPORT
 
 const Stack = createStackNavigator();
-
 function RootNavigator() {
   const { user, isLoading } = useContext(AuthContext);
 
@@ -43,6 +43,10 @@ function RootNavigator() {
           <Stack.Screen name="ChatList" component={ChatListScreen} />
           <Stack.Screen name="ChatScreen" component={ChatScreen} />
           <Stack.Screen name="ProfileScreen" component={ProfileScreen} />
+          <Stack.Screen
+            name="OtherUserProfileScreen"
+            component={OtherUserProfileScreen}
+          />
         </>
       ) : (
         <>

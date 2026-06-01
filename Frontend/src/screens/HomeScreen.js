@@ -37,11 +37,6 @@ export default function HomeScreen({ navigation }) {
       setPosts(response.data.posts || []);
     } catch (error) {
       console.error("Error fetching posts:", error);
-      if (error.response && error.response.status === 401) {
-        console.warn(
-          "Unauthorized API call. Verification token missing or expired.",
-        );
-      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -90,11 +85,7 @@ export default function HomeScreen({ navigation }) {
           }
         }
 
-        return {
-          ...post,
-          likes,
-          dislikes,
-        };
+        return { ...post, likes, dislikes };
       }),
     );
 
@@ -104,7 +95,7 @@ export default function HomeScreen({ navigation }) {
       });
     } catch (error) {
       console.error("Voting submission failed:", error);
-      setPosts(previousPosts); // Revert optimistic update on failure
+      setPosts(previousPosts);
     }
   };
 
@@ -120,31 +111,24 @@ export default function HomeScreen({ navigation }) {
     );
   };
 
-  // GUARANTEED FIX: Added 'description' to the payload to satisfy backend validation
-  // GUARANTEED FIX: Added 'description' to the payload to satisfy backend validation
   const handleReport = async (
     postId,
     reason = "Inappropriate content",
     description = "User reported this post from the mobile app.",
   ) => {
     try {
-      // FIX: Changed 'post' to 'Post' to perfectly match your working voting endpoint structure
       await api.post(`/report/submit/Post/${postId}`, {
-        reason: reason,
-        description: description,
+        reason,
+        description,
       });
-
       Alert.alert(
         "Report Submitted",
         "Thank you for reporting. Our team will review this post.",
       );
     } catch (error) {
-      console.error("Detailed Error Object:", error.response || error);
-
       Alert.alert(
         "Submission Error",
-        error.response?.data?.message ||
-          "Failed to submit the report due to a connection issue.",
+        error.response?.data?.message || "Failed to submit the report.",
       );
     }
   };
@@ -175,6 +159,14 @@ export default function HomeScreen({ navigation }) {
               onPostDeleted={(deletedId) => {
                 setPosts((prev) => prev.filter((p) => p._id !== deletedId));
               }}
+              // 🌟 NEW: Captures edited fields and overwrites them instantly in the UI state
+              onPostUpdated={(updatedPost) => {
+                setPosts((prev) =>
+                  prev.map((p) =>
+                    p._id === updatedPost._id ? updatedPost : p,
+                  ),
+                );
+              }}
               onVote={(isLike) => handleVote(item._id, isLike)}
               onReport={() => handleReport(item._id)}
             />
@@ -200,6 +192,7 @@ export default function HomeScreen({ navigation }) {
 
       <CustomDrawer
         visible={isDrawerVisible}
+        activeCategory={activeCategory} // Pass down state highlight context
         onClose={() => setIsDrawerVisible(false)}
         onSelectCategory={(category) => {
           setActiveCategory(category);

@@ -1,20 +1,22 @@
-import 'react-native-gesture-handler';
-import React, { useContext } from 'react';
-import { View, ActivityIndicator } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
-import { createStackNavigator } from '@react-navigation/stack';
+import "react-native-gesture-handler";
+import React, { useContext } from "react";
+import { View, ActivityIndicator } from "react-native";
+import { NavigationContainer } from "@react-navigation/native";
+import { createStackNavigator } from "@react-navigation/stack";
 
 // Import contexts
-import { AuthProvider, AuthContext } from './src/context/AuthContext';
-import { SocketProvider } from './src/context/SocketContext'; 
+import { AuthProvider, AuthContext } from "./src/context/AuthContext";
+import { SocketProvider } from "./src/context/SocketContext";
 
 // Import Screens
-import BottomTabNavigator from './src/navigation/BottomTabNavigator';
-import SearchScreen from './src/screens/SearchScreen';
-import LoginScreen from './src/screens/LoginScreen';
-import SignupScreen from './src/screens/SignupScreen';
-import ChatListScreen from './src/screens/ChatListScreen'; 
-import ChatScreen from './src/screens/ChatScreen'; 
+import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
+import SearchScreen from "./src/screens/SearchScreen";
+import LoginScreen from "./src/screens/LoginScreen";
+import SignupScreen from "./src/screens/SignupScreen";
+import ChatListScreen from "./src/screens/ChatListScreen";
+import ChatScreen from "./src/screens/ChatScreen";
+// 🔥 IMPORT YOUR PROFILE SCREEN HERE (Double check your file path)
+import ProfileScreen from "./src/screens/ProfileScreen";
 
 const Stack = createStackNavigator();
 
@@ -23,7 +25,7 @@ function RootNavigator() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
         <ActivityIndicator size="large" color="#0088cc" />
       </View>
     );
@@ -34,13 +36,16 @@ function RootNavigator() {
       {user ? (
         <>
           <Stack.Screen name="MainTabs" component={BottomTabNavigator} />
-          <Stack.Screen 
-            name="Search" 
-            component={SearchScreen} 
-            options={{ presentation: 'modal' }} 
+          <Stack.Screen
+            name="Search"
+            component={SearchScreen}
+            options={{ presentation: "modal" }}
           />
           <Stack.Screen name="ChatList" component={ChatListScreen} />
           <Stack.Screen name="ChatScreen" component={ChatScreen} />
+
+          {/* 🔥 ADD THIS LINE SO SINGLEPOSTSCREEN CAN NAVIGATE HERE DIRECTLY */}
+          <Stack.Screen name="ProfileScreen" component={ProfileScreen} />
         </>
       ) : (
         <>

@@ -2,6 +2,7 @@ import { User } from "../models/user.models.js";
 import { Post } from "../models/post.models.js";
 import { uploadOnCloudinary } from "../utils/cloudinary.js";
 import bcrypt from "bcryptjs";
+
 export const userSignUp = async (req, res) => {
   try {
     const {
@@ -33,7 +34,8 @@ export const userSignUp = async (req, res) => {
     const profileImageLocalPath = req.files?.profileImage?.[0]?.path;
     const documentLocalPath = req.files?.document?.[0]?.path;
 
-    let finalProfileUrl = "";
+    // 🔥 FIX: Set to undefined so Mongoose falls back to your schema default URL
+    let finalProfileUrl = undefined;
     let verificationDocUrl = "";
 
     if (profileImageLocalPath) {
@@ -58,7 +60,7 @@ export const userSignUp = async (req, res) => {
       profession,
       accountType,
       verified,
-      profileUrl: finalProfileUrl,
+      profileUrl: finalProfileUrl, // Passing undefined here activates the schema default
       verificationDoc: verificationDocUrl,
     });
 
@@ -271,7 +273,6 @@ export const uploadProfile = async (req, res) => {
   }
 };
 
-// 👇 FIX FOR DASHBOARD POSTS (Zero likes/comments issue)
 export const getMyPosts = async (req, res) => {
   try {
     const userId = req.userId;
@@ -287,6 +288,7 @@ export const getMyPosts = async (req, res) => {
       .json({ message: "Error fetching user posts", error: error.message });
   }
 };
+
 export const requestVerification = async (req, res) => {
   try {
     const userId = req.userId;
@@ -307,7 +309,7 @@ export const requestVerification = async (req, res) => {
 
     const user = await User.findByIdAndUpdate(
       userId,
-      { verificationDoc: cloudinaryResponse.secure_url },
+      { verificationDoc: cloudinaryResponse.secure_url, verified: false },
       { new: true, validateBeforeSave: false },
     );
 
@@ -327,18 +329,18 @@ export const requestVerification = async (req, res) => {
     });
   }
 };
+
 export const getMyFollowing = async (req, res) => {
   try {
-    const userId = req.userId; // Uses the same req.userId your other routes use
+    const userId = req.userId;
 
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized request" });
     }
 
-    // Find the logged-in user and populate their 'following' array with details
     const userExists = await User.findById(userId).populate({
       path: "following",
-      select: "_id name userName profileUrl", // Pull only what the chat list needs
+      select: "_id name userName profileUrl",
     });
 
     if (!userExists) {
@@ -347,7 +349,7 @@ export const getMyFollowing = async (req, res) => {
 
     return res.status(200).json({
       message: "Following list retrieved successfully",
-      following: userExists.following, // Sends the array of real user objects
+      following: userExists.following,
     });
   } catch (error) {
     return res.status(500).json({
@@ -356,6 +358,7 @@ export const getMyFollowing = async (req, res) => {
     });
   }
 };
+
 export default {
   userSignUp,
   userSignIn,
@@ -365,5 +368,5 @@ export default {
   uploadProfile,
   getMyPosts,
   requestVerification,
-  getMyFollowing
+  getMyFollowing,
 };

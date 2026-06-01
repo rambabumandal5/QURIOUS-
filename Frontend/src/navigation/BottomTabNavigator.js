@@ -25,7 +25,7 @@ import SinglePostScreen from "../screens/singlePostScreen";
 import ChatListScreen from "../screens/ChatListScreen";
 import ChatScreen from "../screens/ChatScreen";
 
-// 🔥 NEW: Import Admin Dashboard
+// Import Admin Dashboard
 import AdminDashboardScreen from "../screens/AdminDashboardScreen";
 
 const Tab = createBottomTabNavigator();
@@ -146,8 +146,6 @@ function MainTabNavigator() {
 }
 
 export default function BottomTabNavigator() {
-  const { isAdmin } = useContext(AuthContext);
-
   return (
     <RootStack.Navigator screenOptions={{ headerShown: false }}>
       <RootStack.Screen name="MainTabs" component={MainTabNavigator} />
@@ -162,19 +160,17 @@ export default function BottomTabNavigator() {
       />
       <RootStack.Screen name="SinglePostScreen" component={SinglePostScreen} />
 
-      {/* 🔥 NAVIGATION GUARD: Changed name to AdminDashboardScreen */}
-      {isAdmin && (
-        <RootStack.Screen
-          name="AdminDashboardScreen"
-          component={AdminDashboardScreen}
-          options={{
-            headerShown: true,
-            title: "Moderation Control Hub",
-            headerTintColor: "#fff",
-            headerStyle: { backgroundColor: "#1E293B" },
-          }}
-        />
-      )}
+      {/* Unconditional registration fixes the initialization race-condition crash */}
+      <RootStack.Screen
+        name="AdminDashboardScreen"
+        component={AdminDashboardScreen}
+        options={{
+          headerShown: true,
+          title: "Moderation Control Hub",
+          headerTintColor: "#fff",
+          headerStyle: { backgroundColor: "#1E293B" },
+        }}
+      />
     </RootStack.Navigator>
   );
 }

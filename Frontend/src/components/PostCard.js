@@ -11,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Switch,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
@@ -45,6 +46,7 @@ export default function PostCard({
   disableProfileClick = false,
   onOpenComments,
   onPostDeleted,
+  onPostUpdated, // 🌟 UI callback for when a post gets successfully edited
   onVote,
 }) {
   const navigation = useNavigation();
@@ -53,13 +55,28 @@ export default function PostCard({
   const [likes, setLikes] = useState(post.likes || []);
   const [dislikes, setDislikes] = useState(post.dislikes || []);
 
-  const [isModalVisible, setIsModalVisible] = useState(false);
+  // Modal control states
+  const [isReportModalVisible, setIsReportModalVisible] = useState(false);
+  const [isEditModalVisible, setIsEditModalVisible] = useState(false);
+
+  // Reporting parameters
   const [typedReason, setTypedReason] = useState("");
   const [typedDescription, setTypedDescription] = useState("");
+
+  // Post Editing parameters
+  const [editTitle, setEditTitle] = useState(post.title || "");
+  const [editContent, setEditContent] = useState(post.content || "");
+  const [editCategory, setEditCategory] = useState(post.category || "Social");
+  const [editAnonymous, setEditAnonymous] = useState(post.anonymous || false);
+  const [isUpdatingPost, setIsUpdatingPost] = useState(false);
 
   useEffect(() => {
     setLikes(post.likes || []);
     setDislikes(post.dislikes || []);
+    setEditTitle(post.title || "");
+    setEditContent(post.content || "");
+    setEditCategory(post.category || "Social");
+    setEditAnonymous(post.anonymous || false);
   }, [post]);
 
   const isUserInArray = (arr, userId) => {
@@ -132,6 +149,10 @@ export default function PostCard({
       Alert.alert("Post Options", "What would you like to do?", [
         { text: "Cancel", style: "cancel" },
         {
+          text: "Edit Post",
+          onPress: () => setIsEditModalVisible(true),
+        },
+        {
           text: "Delete Post",
           style: "destructive",
           onPress: async () => {
@@ -146,7 +167,7 @@ export default function PostCard({
         },
       ]);
     } else {
-      setIsModalVisible(true);
+      setIsReportModalVisible(true);
     }
   };
 
@@ -166,7 +187,7 @@ export default function PostCard({
       });
 
       Alert.alert("Reported", "Thank you. Our admins will review this post.");
-      setIsModalVisible(false);
+      setIsReportModalVisible(false);
       setTypedReason("");
       setTypedDescription("");
     } catch (error) {
@@ -178,6 +199,45 @@ export default function PostCard({
         "Error",
         error.response?.data?.message || "Could not submit report.",
       );
+    }
+  };
+
+  const handleSaveChanges = async () => {
+    if (!editTitle.trim() || !editContent.trim()) {
+      Alert.alert("Required Fields", "Title and content cannot be blank.");
+      return;
+    }
+
+    setIsUpdatingPost(true);
+    try {
+      // Using standard JSON properties matching the backend destructuring values
+      const response = await api.put(`/post/editPost/${post._id}`, {
+        title: editTitle.trim(),
+        content: editContent.trim(),
+        category: editCategory,
+        anonymous: editAnonymous,
+      });
+
+      Alert.alert("Success", "Post updated successfully!");
+      setIsEditModalVisible(false);
+
+      if (onPostUpdated) {
+        // Informs Parent view (like HomeScreen) to replace or re-fetch item state updates
+        onPostUpdated(
+          response.data.updatedPost || {
+            ...post,
+            title: editTitle.trim(),
+            content: editContent.trim(),
+            category: editCategory,
+            anonymous: editAnonymous,
+          },
+        );
+      }
+    } catch (error) {
+      console.error("Post Edit Error:", error.response?.data || error.message);
+      Alert.alert("Error", "Could not save updates to the post.");
+    } finally {
+      setIsUpdatingPost(false);
     }
   };
 
@@ -390,10 +450,10 @@ export default function PostCard({
 
       {/* REPORT INPUT SHEET COMPACT DIALOG MODAL */}
       <Modal
-        visible={isModalVisible}
+        visible={isReportModalVisible}
         transparent={true}
         animationType="fade"
-        onRequestClose={() => setIsModalVisible(false)}
+        onRequestClose={() => setIsReportModalVisible(false)}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -432,7 +492,7 @@ export default function PostCard({
                 <TouchableOpacity
                   style={[styles.modalBtn, styles.cancelBtn]}
                   onPress={() => {
-                    setIsModalVisible(false);
+                    setIsReportModalVisible(false);
                     setTypedReason("");
                     setTypedDescription("");
                   }}
@@ -447,6 +507,123 @@ export default function PostCard({
                   activeOpacity={0.8}
                 >
                   <Text style={styles.submitBtnText}>Submit</Text>
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* 🌟 EDIT POST SHEET COMPACT DIALOG MODAL */}
+      <Modal
+        visible={isEditModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setIsEditModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.modalOverlay}
+        >
+          <View style={styles.modalContainer}>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={{ width: "100%" }}
+            >
+              <View style={styles.modalDragBar} />
+              <Text style={styles.modalTitle}>Edit Post</Text>
+
+              <Text style={styles.inputLabel}>Post Title</Text>
+              <TextInput
+                style={styles.singleLineInput}
+                placeholder="Enter post title"
+                placeholderTextColor="#9CA3AF"
+                value={editTitle}
+                onChangeText={setEditTitle}
+              />
+
+              <Text style={styles.inputLabel}>Post content</Text>
+              <TextInput
+                style={[
+                  styles.multiLineInput,
+                  { minHeight: 65, maxHeight: 110 },
+                ]}
+                placeholder="What's on your mind?..."
+                placeholderTextColor="#9CA3AF"
+                multiline={true}
+                value={editContent}
+                onChangeText={setEditContent}
+                textAlignVertical="top"
+              />
+
+              {/* Category Selector Buttons */}
+              <Text style={styles.inputLabel}>Category</Text>
+              <View style={styles.categorySelectorRow}>
+                {["Social", "Health", "Education"].map((cat) => {
+                  const isSelected = editCategory === cat;
+                  return (
+                    <TouchableOpacity
+                      key={cat}
+                      onPress={() => setEditCategory(cat)}
+                      style={[
+                        styles.selectorBadge,
+                        isSelected && styles.selectorBadgeActive,
+                      ]}
+                      activeOpacity={0.7}
+                    >
+                      <Text
+                        style={[
+                          styles.selectorText,
+                          isSelected && styles.selectorTextActive,
+                        ]}
+                      >
+                        {cat}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {/* Anonymous Toggle Row */}
+              <View style={styles.toggleRow}>
+                <View>
+                  <Text style={styles.toggleLabel}>Post Anonymously</Text>
+                  <Text style={styles.toggleSubLabel}>
+                    Hide your identity from others
+                  </Text>
+                </View>
+                <Switch
+                  value={editAnonymous}
+                  onValueChange={setEditAnonymous}
+                  trackColor={{ false: "#D1D5DB", true: "#93C5FD" }}
+                  thumbColor={editAnonymous ? "#0088cc" : "#F3F4F6"}
+                />
+              </View>
+
+              <View style={styles.modalButtonsRow}>
+                <TouchableOpacity
+                  style={[styles.modalBtn, styles.cancelBtn]}
+                  onPress={() => setIsEditModalVisible(false)}
+                  disabled={isUpdatingPost}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.modalBtn,
+                    styles.submitBtn,
+                    { backgroundColor: "#0088cc" },
+                  ]}
+                  onPress={handleSaveChanges}
+                  disabled={isUpdatingPost}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.submitBtnText}>
+                    {isUpdatingPost ? "Saving..." : "Save"}
+                  </Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -703,6 +880,49 @@ const styles = StyleSheet.create({
     backgroundColor: "#F9FAFB",
     minHeight: 50,
     maxHeight: 80,
+  },
+  categorySelectorRow: {
+    flexDirection: "row",
+    marginTop: 4,
+  },
+  selectorBadge: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: "#F3F4F6",
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+  },
+  selectorBadgeActive: {
+    backgroundColor: "#E0F2FE",
+    borderColor: "#0088cc",
+  },
+  selectorText: {
+    fontSize: 13,
+    color: "#4B5563",
+    fontWeight: "500",
+  },
+  selectorTextActive: {
+    color: "#0088cc",
+    fontWeight: "700",
+  },
+  toggleRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginTop: 14,
+    paddingVertical: 4,
+  },
+  toggleLabel: {
+    fontSize: 13.5,
+    fontWeight: "600",
+    color: "#374151",
+  },
+  toggleSubLabel: {
+    fontSize: 11.5,
+    color: "#6B7280",
+    marginTop: 1,
   },
   modalButtonsRow: {
     flexDirection: "row",

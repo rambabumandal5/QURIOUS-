@@ -17,7 +17,7 @@ import { AuthContext } from "../context/AuthContext";
 
 // 🎯 IMPORT CUSTOM COMPONENTS & UTILITIES
 import MessageBubble from "../components/MessageBubble";
-import { io } from "socket.io-client"; // <-- Added Socket.io client import
+import { io } from "socket.io-client";
 
 export default function ChatScreen({ route, navigation }) {
   const {
@@ -35,7 +35,7 @@ export default function ChatScreen({ route, navigation }) {
   const activeTargetId =
     typeof targetUserId === "string" ? targetUserId : targetUser?._id || null;
 
-  // 1. Manage bottom tab bar layout visibility
+  // 1. Automatically hides the bottom tab bar layout when this screen mounts
   useEffect(() => {
     const parent = navigation.getParent();
     if (parent) {
@@ -79,30 +79,46 @@ export default function ChatScreen({ route, navigation }) {
   useEffect(() => {
     if (!currentUser?._id || !activeTargetId) return;
 
-    // NOTE: Replace the string below with your server's backend URL.
-    // If testing on a physical mobile device, use your machine's Local IP address (e.g., 'http://192.168.x.x:5000')
-    const BACKEND_URL = "http://YOUR_BACKEND_IP_OR_URL:5000";
+    // ⚡ MATCHED TO YOUR EXACT NETWORK IP
+    const BACKEND_URL = "http://172.20.10.3:5000";
 
-    // Initialize socket client connection, forwarding the user ID to match server-side mapping requirements
+    // Initialize socket client connection with mandatory websocket transports for React Native stability
     const socket = io(BACKEND_URL, {
       query: { userId: currentUser._id },
+      transports: ["websocket"],
+    });
+
+    // Debugging logs visible in your Metro Bundler terminal
+    socket.on("connect", () => {
+      console.log("✅ Socket Connected successfully! Session ID:", socket.id);
+    });
+
+    socket.on("connect_error", (error) => {
+      console.log("❌ Socket Connection Error:", error.message);
     });
 
     // Handle real-time incoming messages dispatched from the server backend
     socket.on("newMessage", (newMessage) => {
-      // Validate that the arriving message belongs to this current active single conversation instance
-      if (newMessage.sender === activeTargetId) {
+      console.log("📨 Live socket message received:", newMessage);
+
+      // Validate that the arriving message belongs to this active single conversation instance
+      // Using String() handles comparison safety against MongoDB ObjectIds
+      if (String(newMessage.sender) === String(activeTargetId)) {
         setMessages((prev) => [...prev, newMessage]);
 
         // Push view scroll area forward downward matching content addition
         setTimeout(() => {
           flatListRef.current?.scrollToEnd({ animated: true });
         }, 100);
+      } else {
+        console.log("Ignored message: Belongs to a different user session.");
       }
     });
 
     // Cleanup active client subscriptions on screen destruction/unmount
     return () => {
+      socket.off("connect");
+      socket.off("connect_error");
       socket.off("newMessage");
       socket.disconnect();
     };

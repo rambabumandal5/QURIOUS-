@@ -233,7 +233,6 @@ export default function CommentModal({
     setNewComment(comment.content);
   };
 
-  // 🔥 NEW: Handle Reporting a Comment securely
   const handleReportComment = async (commentId) => {
     Alert.alert(
       "Report Comment",
@@ -245,7 +244,6 @@ export default function CommentModal({
           style: "destructive",
           onPress: async () => {
             try {
-              // Hits the same endpoint architecture used in your HomeScreen.js
               await api.post(`/report/submit/Comment/${commentId}`, {
                 reason: "Inappropriate content",
                 description: "User reported this comment from the mobile app.",
@@ -284,27 +282,34 @@ export default function CommentModal({
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           style={styles.sheet}
         >
+          <View style={styles.dragIndicator} />
+
           <View style={styles.header}>
             <Text style={styles.title}>
               {editingCommentId ? "Edit Comment" : "Comments"}
             </Text>
-            {editingCommentId && (
-              <TouchableOpacity
-                onPress={() => {
-                  setEditingCommentId(null);
-                  setNewComment("");
-                }}
-              >
-                <Text style={styles.cancelEdit}>Cancel Edit</Text>
+            <View style={{ flexDirection: "row", alignItems: "center" }}>
+              {editingCommentId && (
+                <TouchableOpacity
+                  onPress={() => {
+                    setEditingCommentId(null);
+                    setNewComment("");
+                  }}
+                  style={styles.cancelEditTouch}
+                >
+                  <Text style={styles.cancelEdit}>Cancel</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={onClose} activeOpacity={0.7}>
+                <Ionicons name="close" size={24} color="#4B5563" />
               </TouchableOpacity>
-            )}
-            <TouchableOpacity onPress={onClose}>
-              <Ionicons name="close-circle" size={28} color="#9CA3AF" />
-            </TouchableOpacity>
+            </View>
           </View>
 
           {loading ? (
-            <ActivityIndicator style={{ marginTop: 20 }} color="#0088cc" />
+            <View style={styles.loadingWrapper}>
+              <ActivityIndicator color="#0088cc" size="large" />
+            </View>
           ) : (
             <FlatList
               style={{ flex: 1 }}
@@ -355,33 +360,25 @@ export default function CommentModal({
                   <View
                     style={[
                       styles.commentRowContainer,
-                      { marginLeft: displayDepth * 24 },
+                      { marginLeft: displayDepth * 20 },
                     ]}
                   >
                     {displayDepth > 0 && (
-                      <View style={styles.leftLineIndicator} />
+                      <View style={[styles.leftLineIndicator, { left: -12 }]} />
                     )}
 
                     <View style={styles.commentContentWrapper}>
-                      {displayDepth > 0 && (
-                        <Text style={styles.nestingArrow}>↳ </Text>
-                      )}
-
                       <TouchableOpacity
                         onPress={handleProfileClick}
                         activeOpacity={0.7}
                         disabled={isUserPurged}
+                        style={styles.avatarContainer}
                       >
                         <Image
                           source={{ uri: displayAvatar }}
                           style={[
                             styles.avatar,
-                            isReply && {
-                              width: 24,
-                              height: 24,
-                              borderRadius: 12,
-                              marginRight: 8,
-                            },
+                            isReply && styles.replyAvatar,
                             isUserPurged && { opacity: 0.5 },
                           ]}
                         />
@@ -396,26 +393,19 @@ export default function CommentModal({
                       >
                         <View style={styles.commentHeaderRow}>
                           <TouchableOpacity
-                            style={{
-                              flexDirection: "row",
-                              alignItems: "center",
-                              flexShrink: 1,
-                              marginRight: 10,
-                            }}
+                            style={styles.userNameRow}
                             onPress={handleProfileClick}
                             activeOpacity={0.7}
                             disabled={isUserPurged}
                           >
                             <Text
                               style={[
-                                {
-                                  fontSize: isReply ? 12 : 14,
-                                  fontWeight: "700",
-                                },
+                                styles.commentUser,
+                                isReply && { fontSize: 13 },
                                 isUserPurged
                                   ? { color: "#9CA3AF", fontStyle: "italic" }
                                   : {
-                                      color: isVerified ? "#0088cc" : "#111827",
+                                      color: isVerified ? "#0088cc" : "#1F2937",
                                     },
                               ]}
                               numberOfLines={1}
@@ -426,58 +416,58 @@ export default function CommentModal({
                             {isVerified && !isUserPurged && (
                               <Ionicons
                                 name="checkmark-circle"
-                                size={isReply ? 12 : 15}
+                                size={isReply ? 12 : 14}
                                 color="#0088cc"
-                                style={{ marginLeft: 4 }}
+                                style={{ marginLeft: 3 }}
                               />
                             )}
                           </TouchableOpacity>
 
-                          {/* Owner Actions (Edit/Delete) */}
-                          {isOwner && !isDeleted && (
-                            <View style={styles.commentActions}>
-                              <TouchableOpacity
-                                onPress={() => initiateEdit(item)}
-                                style={{ marginRight: 10 }}
-                              >
-                                <Ionicons
-                                  name="pencil"
-                                  size={14}
-                                  color="#6B7280"
-                                />
-                              </TouchableOpacity>
-                              <TouchableOpacity
-                                onPress={() => handleDeleteComment(item._id)}
-                              >
-                                <Ionicons
-                                  name="trash"
-                                  size={14}
-                                  color="#EF4444"
-                                />
-                              </TouchableOpacity>
-                            </View>
-                          )}
+                          {/* Top Right Header Action Row */}
+                          <View style={styles.commentActions}>
+                            {isOwner && !isDeleted && (
+                              <>
+                                <TouchableOpacity
+                                  onPress={() => initiateEdit(item)}
+                                  style={{ marginRight: 12 }}
+                                >
+                                  <Ionicons
+                                    name="pencil-outline"
+                                    size={15}
+                                    color="#6B7280"
+                                  />
+                                </TouchableOpacity>
+                                <TouchableOpacity
+                                  onPress={() => handleDeleteComment(item._id)}
+                                >
+                                  <Ionicons
+                                    name="trash-outline"
+                                    size={15}
+                                    color="#EF4444"
+                                  />
+                                </TouchableOpacity>
+                              </>
+                            )}
 
-                          {/* 🔥 NEW: Report Action for Non-Owners */}
-                          {!isOwner && !isDeleted && !isUserPurged && (
-                            <View style={styles.commentActions}>
+                            {/* Preserved: Report Button for non-owners */}
+                            {!isOwner && !isDeleted && !isUserPurged && (
                               <TouchableOpacity
                                 onPress={() => handleReportComment(item._id)}
                               >
                                 <Ionicons
                                   name="flag-outline"
-                                  size={14}
+                                  size={15}
                                   color="#EF4444"
                                 />
                               </TouchableOpacity>
-                            </View>
-                          )}
+                            )}
+                          </View>
                         </View>
 
                         <Text
                           style={[
                             styles.commentText,
-                            isReply && { fontSize: 14, lineHeight: 18 },
+                            isReply && { fontSize: 14, lineHeight: 19 },
                             isDeleted && styles.commentTextDeleted,
                           ]}
                         >
@@ -496,7 +486,7 @@ export default function CommentModal({
                                     ? "chevron-up"
                                     : "chevron-up-outline"
                                 }
-                                size={isReply ? 15 : 17}
+                                size={17}
                                 color={
                                   userVote === "like" ? "#0088cc" : "#6B7280"
                                 }
@@ -505,12 +495,12 @@ export default function CommentModal({
                                 style={[
                                   styles.actionText,
                                   userVote === "like" && styles.activeLikeText,
-                                  isReply && { fontSize: 10 },
                                 ]}
                               >
                                 {item.likes?.length || 0}
                               </Text>
                             </TouchableOpacity>
+
                             <TouchableOpacity
                               style={styles.actionButton}
                               onPress={() => handleVoteComment(item._id, false)}
@@ -521,7 +511,7 @@ export default function CommentModal({
                                     ? "chevron-down"
                                     : "chevron-down-outline"
                                 }
-                                size={isReply ? 15 : 17}
+                                size={17}
                                 color={
                                   userVote === "dislike" ? "#EF4444" : "#6B7280"
                                 }
@@ -531,12 +521,12 @@ export default function CommentModal({
                                   styles.actionText,
                                   userVote === "dislike" &&
                                     styles.activeDislikeText,
-                                  isReply && { fontSize: 10 },
                                 ]}
                               >
                                 {item.dislikes?.length || 0}
                               </Text>
                             </TouchableOpacity>
+
                             <TouchableOpacity
                               style={styles.actionButton}
                               onPress={() => {
@@ -547,17 +537,10 @@ export default function CommentModal({
                             >
                               <Ionicons
                                 name="chatbubble-outline"
-                                size={isReply ? 11 : 13}
+                                size={14}
                                 color="#6B7280"
                               />
-                              <Text
-                                style={[
-                                  styles.actionText,
-                                  isReply && { fontSize: 10 },
-                                ]}
-                              >
-                                Reply
-                              </Text>
+                              <Text style={styles.actionText}>Reply</Text>
                             </TouchableOpacity>
                           </View>
                         )}
@@ -567,9 +550,16 @@ export default function CommentModal({
                 );
               }}
               ListEmptyComponent={
-                <Text style={styles.emptyText}>
-                  No comments yet. Be the first!
-                </Text>
+                <View style={styles.emptyContainer}>
+                  <Ionicons
+                    name="chatbubbles-outline"
+                    size={48}
+                    color="#D1D5DB"
+                  />
+                  <Text style={styles.emptyText}>
+                    No comments yet. Be the first to share your thoughts!
+                  </Text>
+                </View>
               }
             />
           )}
@@ -577,10 +567,13 @@ export default function CommentModal({
           {replyingTo && (
             <View style={styles.replyingBanner}>
               <Text style={styles.replyingBannerText}>
-                Replying to @{replyingTo.user?.userName || "user"}
+                Replying to{" "}
+                <Text style={{ fontWeight: "700" }}>
+                  @{replyingTo.user?.userName || "user"}
+                </Text>
               </Text>
               <TouchableOpacity onPress={() => setReplyingTo(null)}>
-                <Ionicons name="close-circle" size={18} color="#6B7280" />
+                <Ionicons name="close-circle" size={18} color="#9CA3AF" />
               </TouchableOpacity>
             </View>
           )}
@@ -592,31 +585,38 @@ export default function CommentModal({
               }}
               style={styles.inputAvatar}
             />
-            <TextInput
-              style={styles.input}
-              placeholder={
-                editingCommentId ? "Update your comment..." : "Add a comment..."
-              }
-              placeholderTextColor="#9CA3AF"
-              value={newComment}
-              onChangeText={setNewComment}
-              multiline
-            />
-            <TouchableOpacity
-              style={[styles.postBtn, !newComment.trim() && { opacity: 0.5 }]}
-              onPress={handlePostComment}
-              disabled={!newComment.trim() || isSubmitting}
-            >
-              {isSubmitting ? (
-                <ActivityIndicator color="#fff" size="small" />
-              ) : (
-                <Ionicons
-                  name={editingCommentId ? "checkmark" : "send"}
-                  size={20}
-                  color="#fff"
-                />
-              )}
-            </TouchableOpacity>
+            <View style={styles.inputWrapper}>
+              <TextInput
+                style={styles.input}
+                placeholder={
+                  editingCommentId
+                    ? "Update your comment..."
+                    : "Add a comment..."
+                }
+                placeholderTextColor="#9CA3AF"
+                value={newComment}
+                onChangeText={setNewComment}
+                multiline
+              />
+              <TouchableOpacity
+                style={[
+                  styles.postBtn,
+                  !newComment.trim() && styles.postBtnDisabled,
+                ]}
+                onPress={handlePostComment}
+                disabled={!newComment.trim() || isSubmitting}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color="#fff" size="small" />
+                ) : (
+                  <Ionicons
+                    name={editingCommentId ? "checkmark" : "send"}
+                    size={18}
+                    color="#fff"
+                  />
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </KeyboardAvoidingView>
       </View>
@@ -626,96 +626,94 @@ export default function CommentModal({
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "flex-end" },
-  dimmer: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)" },
+  dimmer: { flex: 1, backgroundColor: "rgba(15, 23, 42, 0.4)" },
   sheet: {
     backgroundColor: "#fff",
-    height: "80%",
+    height: "85%",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    paddingTop: 20,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 10,
+    shadowColor: "#0f172a",
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 24,
+  },
+  dragIndicator: {
+    width: 38,
+    height: 4,
+    backgroundColor: "#E5E7EB",
+    borderRadius: 2,
+    alignSelf: "center",
+    marginTop: 10,
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: "#F3F4F6",
-    paddingBottom: 12,
+    paddingVertical: 14,
     paddingHorizontal: 20,
   },
-  title: { fontSize: 18, fontWeight: "800", color: "#111827" },
-  cancelEdit: { color: "#EF4444", fontWeight: "600", marginRight: 10 },
-  listContent: { paddingBottom: 20 },
+  title: { fontSize: 17, fontWeight: "700", color: "#111827" },
+  cancelEditTouch: { paddingVertical: 4, paddingHorizontal: 8, marginRight: 8 },
+  cancelEdit: { color: "#EF4444", fontWeight: "600", fontSize: 14 },
+  loadingWrapper: { flex: 1, justifyContent: "center", alignItems: "center" },
+  listContent: { paddingVertical: 16 },
   commentRowContainer: {
     flexDirection: "row",
-    paddingHorizontal: 20,
-    marginBottom: 10,
+    paddingHorizontal: 16,
+    marginBottom: 12,
     position: "relative",
   },
   leftLineIndicator: {
     position: "absolute",
-    left: -10,
-    top: 0,
-    bottom: 0,
-    width: 2,
-    backgroundColor: "#CBD5E1",
-  },
-  nestingArrow: {
-    fontSize: 14,
-    color: "#94A3B8",
-    fontWeight: "bold",
-    marginRight: 4,
-    alignSelf: "flex-start",
-    marginTop: 10,
+    top: 34,
+    bottom: -16,
+    width: 1.5,
+    backgroundColor: "#E2E8F0",
   },
   commentContentWrapper: { flex: 1, flexDirection: "row" },
-  avatar: { width: 36, height: 36, borderRadius: 18, marginRight: 10 },
+  avatarContainer: { marginRight: 10 },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#F3F4F6",
+  },
+  replyAvatar: { width: 26, height: 26, borderRadius: 13 },
   commentBubble: {
     flex: 1,
     backgroundColor: "#F8FAFC",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 16,
-    borderTopLeftRadius: 4,
+    borderTopLeftRadius: 2,
     borderWidth: 1,
     borderColor: "#F1F5F9",
   },
   commentBubbleReply: {
     backgroundColor: "#F1F5F9",
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 12,
-    borderWidth: 1,
     borderColor: "#E2E8F0",
   },
   commentBubbleDeleted: {
-    backgroundColor: "#F3F4F6",
+    backgroundColor: "#F9FAFB",
     borderStyle: "dashed",
-    borderWidth: 1,
     borderColor: "#D1D5DB",
   },
   commentHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 4,
+    marginBottom: 3,
   },
-
   userNameRow: {
     flexDirection: "row",
     alignItems: "center",
     flexShrink: 1,
-    marginRight: 10,
   },
-
-  commentActions: { flexDirection: "row" },
-  commentUser: { fontSize: 13, fontWeight: "700" },
-  commentText: { fontSize: 15, color: "#111827", lineHeight: 20 },
+  commentUser: { fontSize: 14, fontWeight: "600" },
+  commentActions: { flexDirection: "row", alignItems: "center" },
+  commentText: { fontSize: 15, color: "#374151", lineHeight: 21 },
   commentTextDeleted: { color: "#9CA3AF", fontStyle: "italic" },
   commentActionsFooter: {
     flexDirection: "row",
@@ -725,64 +723,87 @@ const styles = StyleSheet.create({
   actionButton: {
     flexDirection: "row",
     alignItems: "center",
-    marginRight: 15,
+    marginRight: 18,
     paddingVertical: 2,
   },
   actionText: {
-    fontSize: 11,
+    fontSize: 12,
     color: "#6B7280",
     marginLeft: 4,
-    fontWeight: "600",
+    fontWeight: "500",
   },
-  activeLikeText: { color: "#0088cc" },
-  activeDislikeText: { color: "#EF4444" },
+  activeLikeText: { color: "#0088cc", fontWeight: "600" },
+  activeDislikeText: { color: "#EF4444", fontWeight: "600" },
   replyingBanner: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     backgroundColor: "#F3F4F6",
     paddingHorizontal: 20,
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderTopWidth: 1,
     borderTopColor: "#E5E7EB",
   },
-  replyingBannerText: { fontSize: 12, color: "#4B5563", fontWeight: "600" },
+  replyingBannerText: { fontSize: 13, color: "#4B5563" },
+  emptyContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 60,
+    paddingHorizontal: 40,
+  },
   emptyText: {
     textAlign: "center",
-    color: "#9CA3AF",
-    marginTop: 30,
-    fontSize: 15,
-    paddingHorizontal: 20,
+    color: "#6B7280",
+    marginTop: 12,
+    fontSize: 14,
+    lineHeight: 20,
   },
   inputContainer: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-end",
     borderTopWidth: 1,
     borderTopColor: "#F3F4F6",
-    paddingTop: 12,
+    paddingTop: 10,
     paddingBottom: Platform.OS === "ios" ? 24 : 12,
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     backgroundColor: "#fff",
   },
-  inputAvatar: { width: 40, height: 40, borderRadius: 20, marginRight: 10 },
+  inputAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginRight: 10,
+    marginBottom: 4,
+  },
+  inputWrapper: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    backgroundColor: "#F3F4F6",
+    borderRadius: 22,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
   input: {
     flex: 1,
-    backgroundColor: "#F3F4F6",
-    borderRadius: 20,
-    paddingHorizontal: 15,
-    paddingTop: 10,
-    paddingBottom: 10,
     fontSize: 15,
     color: "#111827",
-    maxHeight: 100,
+    maxHeight: 90,
+    paddingHorizontal: 4,
+    paddingTop: 6,
+    paddingBottom: 6,
   },
   postBtn: {
     backgroundColor: "#0088cc",
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
-    marginLeft: 10,
+    marginLeft: 8,
+    marginBottom: 2,
+  },
+  postBtnDisabled: {
+    backgroundColor: "#E5E7EB",
   },
 });

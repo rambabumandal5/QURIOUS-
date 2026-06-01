@@ -8,9 +8,9 @@ import {
   Alert,
   Modal,
   TextInput,
-  KeyboardAvoidingView, // 🛠️ Added for keyboard fixing
-  Platform, // 🛠️ Added for OS checks
-  ScrollView, // 🛠️ Added to allow clean tap persistence
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
@@ -102,13 +102,13 @@ export default function PostCard({
   const getCategoryBadgeStyle = (cat) => {
     switch (cat) {
       case "Health":
-        return { bg: "#FEE2E2", text: "#EF4444" };
+        return { bg: "#FEF2F2", text: "#EF4444", border: "#FEE2E2" };
       case "Education":
-        return { bg: "#E0F2FE", text: "#0088cc" };
+        return { bg: "#F0F9FF", text: "#0088cc", border: "#E0F2FE" };
       case "Social":
-        return { bg: "#D1FAE5", text: "#10B981" };
+        return { bg: "#ECFDF5", text: "#10B981", border: "#D1FAE5" };
       default:
-        return { bg: "#E0F2FE", text: "#0088cc" };
+        return { bg: "#F0F9FF", text: "#0088cc", border: "#E0F2FE" };
     }
   };
 
@@ -228,14 +228,15 @@ export default function PostCard({
 
   return (
     <View style={styles.card}>
+      {/* HEADER SECTION */}
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.authorInfo}
           onPress={handleProfileClick}
-          activeOpacity={disableProfileClick ? 1 : 0.6}
+          activeOpacity={disableProfileClick ? 1 : 0.7}
         >
           <Image source={{ uri: profileImage }} style={styles.avatar} />
-          <View>
+          <View style={styles.metaColumn}>
             <View style={styles.titleInfoRow}>
               <Text style={styles.name} numberOfLines={1}>
                 {authorName}
@@ -245,15 +246,15 @@ export default function PostCard({
                 post.user &&
                 (post.user.verified === true ? (
                   <View style={styles.verifiedBadgeFeed}>
-                    <Ionicons name="checkmark-circle" size={10} color="#fff" />
+                    <Ionicons name="checkmark-circle" size={11} color="#fff" />
                     <Text style={styles.verifiedTextFeed}>Verified</Text>
                   </View>
                 ) : (
                   <View style={styles.unverifiedBadgeFeed}>
                     <Ionicons
                       name="alert-circle-outline"
-                      size={10}
-                      color="#7f8c8d"
+                      size={11}
+                      color="#6B7280"
                     />
                     <Text style={styles.unverifiedTextFeed}>Unverified</Text>
                   </View>
@@ -267,23 +268,36 @@ export default function PostCard({
             <Text style={styles.handle}>@{authorHandle}</Text>
           </View>
         </TouchableOpacity>
+
         <View style={styles.rightHeader}>
           <View
-            style={[styles.categoryBadge, { backgroundColor: badgeColors.bg }]}
+            style={[
+              styles.categoryBadge,
+              {
+                backgroundColor: badgeColors.bg,
+                borderColor: badgeColors.border,
+              },
+            ]}
           >
             <Text style={[styles.categoryText, { color: badgeColors.text }]}>
               {post.category || "Social"}
             </Text>
           </View>
-          <TouchableOpacity onPress={handleOptions} style={styles.optionsBtn}>
+          <TouchableOpacity
+            onPress={handleOptions}
+            style={styles.optionsBtn}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            activeOpacity={0.6}
+          >
             <Ionicons name="ellipsis-vertical" size={18} color="#9CA3AF" />
           </TouchableOpacity>
         </View>
       </View>
 
+      {/* CONTENT BODY */}
       <TouchableOpacity
         onPress={handleBodyClick}
-        activeOpacity={0.8}
+        activeOpacity={0.93}
         style={styles.bodyTouchable}
       >
         <View style={styles.contentContainer}>
@@ -291,14 +305,17 @@ export default function PostCard({
           <Text style={styles.content}>{post.content}</Text>
         </View>
         {post.imageUrl ? (
-          <Image
-            source={{ uri: post.imageUrl }}
-            style={styles.postImage}
-            resizeMode="cover"
-          />
+          <View style={styles.imageContainer}>
+            <Image
+              source={{ uri: post.imageUrl }}
+              style={styles.postImage}
+              resizeMode="cover"
+            />
+          </View>
         ) : null}
       </TouchableOpacity>
 
+      {/* INTERACTIVE ACTIONS FOOTER ROW */}
       <View style={styles.actionRow}>
         <TouchableOpacity
           style={[
@@ -307,7 +324,7 @@ export default function PostCard({
           ]}
           onPress={() => handleVote(true)}
           hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-          activeOpacity={0.6}
+          activeOpacity={0.7}
         >
           <Ionicons
             name={
@@ -335,7 +352,7 @@ export default function PostCard({
           ]}
           onPress={() => handleVote(false)}
           hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-          activeOpacity={0.6}
+          activeOpacity={0.7}
         >
           <Ionicons
             name={
@@ -360,7 +377,7 @@ export default function PostCard({
           style={styles.pillButton}
           onPress={onOpenComments}
           hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-          activeOpacity={0.6}
+          activeOpacity={0.7}
         >
           <Ionicons
             name="chatbubble-ellipses-outline"
@@ -371,7 +388,7 @@ export default function PostCard({
         </TouchableOpacity>
       </View>
 
-      {/* 🛠️ KEYBOARD-AVOIDING ADJUSTABLE INPUT MODAL WINDOW */}
+      {/* REPORT INPUT SHEET COMPACT DIALOG MODAL */}
       <Modal
         visible={isModalVisible}
         transparent={true}
@@ -383,18 +400,19 @@ export default function PostCard({
           style={styles.modalOverlay}
         >
           <View style={styles.modalContainer}>
-            {/* keyboardShouldPersistTaps allows immediate touch execution without needing to hide keyboard first */}
             <ScrollView
               keyboardShouldPersistTaps="handled"
               scrollEnabled={false}
               contentContainerStyle={{ width: "100%" }}
             >
+              <View style={styles.modalDragBar} />
               <Text style={styles.modalTitle}>Report Post</Text>
 
               <Text style={styles.inputLabel}>Reason for report</Text>
               <TextInput
                 style={styles.singleLineInput}
                 placeholder="e.g., Harassment, Spam, Scam"
+                placeholderTextColor="#9CA3AF"
                 value={typedReason}
                 onChangeText={setTypedReason}
               />
@@ -403,6 +421,7 @@ export default function PostCard({
               <TextInput
                 style={styles.multiLineInput}
                 placeholder="Brief description..."
+                placeholderTextColor="#9CA3AF"
                 multiline={true}
                 value={typedDescription}
                 onChangeText={setTypedDescription}
@@ -417,6 +436,7 @@ export default function PostCard({
                     setTypedReason("");
                     setTypedDescription("");
                   }}
+                  activeOpacity={0.7}
                 >
                   <Text style={styles.cancelBtnText}>Cancel</Text>
                 </TouchableOpacity>
@@ -424,6 +444,7 @@ export default function PostCard({
                 <TouchableOpacity
                   style={[styles.modalBtn, styles.submitBtn]}
                   onPress={sendReport}
+                  activeOpacity={0.8}
                 >
                   <Text style={styles.submitBtnText}>Submit</Text>
                 </TouchableOpacity>
@@ -439,35 +460,63 @@ export default function PostCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: "#fff",
-    marginBottom: 10,
-    paddingVertical: 16,
+    marginBottom: 8,
+    paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: "#f3f4f6",
+    borderBottomColor: "#F3F4F6",
   },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 16,
-    marginBottom: 12,
+    marginBottom: 10,
   },
-  rightHeader: { flexDirection: "row", alignItems: "center" },
-  optionsBtn: { paddingLeft: 12 },
-  authorInfo: { flexDirection: "row", alignItems: "center" },
+  rightHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  optionsBtn: {
+    paddingLeft: 12,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  authorInfo: {
+    flexDirection: "row",
+    alignItems: "center",
+    flex: 1,
+  },
   avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    marginRight: 12,
-    backgroundColor: "#f3f4f6",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    marginRight: 10,
+    backgroundColor: "#F3F4F6",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
   },
-  titleInfoRow: { flexDirection: "row", alignItems: "center" },
-  name: { fontSize: 15, fontWeight: "700", color: "#111827", maxWidth: 100 },
+  metaColumn: {
+    flexDirection: "column",
+    justifyContent: "center",
+    flex: 1,
+  },
+  titleInfoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+  },
+  name: {
+    fontSize: 14.5,
+    fontWeight: "700",
+    color: "#1F2937",
+    maxHeight: 22,
+    maxWidth: 120,
+  },
   verifiedBadgeFeed: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#0088cc",
-    paddingHorizontal: 4,
+    paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 6,
     marginLeft: 6,
@@ -481,64 +530,119 @@ const styles = StyleSheet.create({
   unverifiedBadgeFeed: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f0f0f0",
+    backgroundColor: "#F3F4F6",
     borderWidth: 1,
-    borderColor: "#e0e0e0",
-    paddingHorizontal: 4,
-    paddingVertical: 1,
+    borderColor: "#E5E7EB",
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
     borderRadius: 6,
     marginLeft: 6,
   },
   unverifiedTextFeed: {
-    color: "#7f8c8d",
+    color: "#6B7280",
     fontSize: 9,
     fontWeight: "600",
     marginLeft: 2,
   },
-  dotDivider: { fontSize: 14, color: "#6B7280", marginHorizontal: 6 },
-  timestamp: { fontSize: 13, color: "#6B7280", fontWeight: "400" },
-  handle: { fontSize: 13, color: "#6B7280", marginTop: 1 },
-  categoryBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+  dotDivider: {
+    fontSize: 12,
+    color: "#9CA3AF",
+    marginHorizontal: 5,
   },
-  categoryText: { fontSize: 12, fontWeight: "700" },
-  bodyTouchable: { width: "100%" },
-  contentContainer: { paddingHorizontal: 16, marginBottom: 12 },
-  title: { fontSize: 17, fontWeight: "700", color: "#111827", marginBottom: 4 },
-  content: { fontSize: 14.5, color: "#374151", lineHeight: 21 },
-  postImage: { width: "100%", height: 260, marginBottom: 12 },
+  timestamp: {
+    fontSize: 13,
+    color: "#6B7280",
+    fontWeight: "400",
+  },
+  handle: {
+    fontSize: 12.5,
+    color: "#6B7280",
+    marginTop: 0.5,
+    fontWeight: "500",
+  },
+  categoryBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  categoryText: {
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  bodyTouchable: {
+    width: "100%",
+  },
+  contentContainer: {
+    paddingHorizontal: 16,
+    marginBottom: 10,
+  },
+  title: {
+    fontSize: 16.5,
+    fontWeight: "700",
+    color: "#111827",
+    marginBottom: 4,
+    lineHeight: 22,
+  },
+  content: {
+    fontSize: 14.5,
+    color: "#374151",
+    lineHeight: 21,
+  },
+  imageContainer: {
+    width: "100%",
+    maxHeight: 280,
+    overflow: "hidden",
+    backgroundColor: "#F9FAFB",
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "#F3F4F6",
+    marginBottom: 10,
+  },
+  postImage: {
+    width: "100%",
+    height: 260,
+  },
   actionRow: {
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: 16,
-    paddingTop: 4,
+    paddingTop: 2,
   },
   pillButton: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#f3f4f6",
+    backgroundColor: "#F3F4F6",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
-    marginRight: 10,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: "transparent",
   },
   pillText: {
-    marginLeft: 6,
-    fontSize: 13,
+    marginLeft: 5,
+    fontSize: 12.5,
     color: "#374151",
     fontWeight: "600",
   },
-  activeLikePill: { backgroundColor: "#e0f2fe" },
-  activeLikeText: { color: "#0088cc" },
-  activeDislikePill: { backgroundColor: "#fee2e2" },
-  activeDislikeText: { color: "#ef4444" },
-
-  // 🎨 OPTIMIZED COMPACT MODAL STYLES
+  activeLikePill: {
+    backgroundColor: "#E0F2FE",
+    borderColor: "#BAE6FD",
+  },
+  activeLikeText: {
+    color: "#0088cc",
+  },
+  activeDislikePill: {
+    backgroundColor: "#FEE2E2",
+    borderColor: "#FCA5A5",
+  },
+  activeDislikeText: {
+    color: "#EF4444",
+  },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: "rgba(15, 23, 42, 0.4)",
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
@@ -546,67 +650,88 @@ const styles = StyleSheet.create({
   modalContainer: {
     width: "100%",
     backgroundColor: "#fff",
-    borderRadius: 16,
-    padding: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-    elevation: 5,
+    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 20,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  modalDragBar: {
+    width: 36,
+    height: 4,
+    backgroundColor: "#E5E7EB",
+    borderRadius: 2,
+    alignSelf: "center",
+    marginBottom: 12,
   },
   modalTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "700",
     color: "#111827",
-    marginBottom: 12,
+    marginBottom: 8,
     textAlign: "center",
   },
   inputLabel: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: "600",
     color: "#4B5563",
     marginBottom: 4,
-    marginTop: 8,
+    marginTop: 10,
   },
   singleLineInput: {
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 8,
+    borderColor: "#E5E7EB",
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 14,
     color: "#111827",
     backgroundColor: "#F9FAFB",
   },
-
-  // 🛠️ CHANGED FROM RIGID 100px HEIGHT TO A COMPACT dynamic MIN/MAX HEIGHT
   multiLineInput: {
     borderWidth: 1,
-    borderColor: "#D1D5DB",
-    borderRadius: 8,
+    borderColor: "#E5E7EB",
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
     fontSize: 14,
     color: "#111827",
     backgroundColor: "#F9FAFB",
-    minHeight: 45, // Starts thin like a standard box
-    maxHeight: 75, // Limits expanding so it never pushes layout or buttons offscreen
+    minHeight: 50,
+    maxHeight: 80,
   },
-
   modalButtonsRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginTop: 16,
+    marginTop: 18,
   },
   modalBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
+    paddingVertical: 11,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
   },
-  cancelBtn: { marginRight: 8, backgroundColor: "#F3F4F6" },
-  submitBtn: { marginLeft: 8, backgroundColor: "#EF4444" },
-  cancelBtnText: { color: "#4B5563", fontWeight: "600", fontSize: 14 },
-  submitBtnText: { color: "#fff", fontWeight: "600", fontSize: 14 },
+  cancelBtn: {
+    marginRight: 6,
+    backgroundColor: "#F3F4F6",
+  },
+  submitBtn: {
+    marginLeft: 6,
+    backgroundColor: "#EF4444",
+  },
+  cancelBtnText: {
+    color: "#4B5563",
+    fontWeight: "600",
+    fontSize: 14,
+  },
+  submitBtnText: {
+    color: "#fff",
+    fontWeight: "600",
+    fontSize: 14,
+  },
 });

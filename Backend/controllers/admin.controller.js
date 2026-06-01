@@ -173,7 +173,7 @@ export const resolvedReport = async (req, res) => {
         await Comment.deleteMany({ post: report.typeId }).session(session);
       } else if (report.type === "Comment") {
         await Comment.findByIdAndUpdate(report.typeId, {
-          content: "Account revoked by admin",
+          content: "Message revoked by admin",
         }).session(session);
       }
     }

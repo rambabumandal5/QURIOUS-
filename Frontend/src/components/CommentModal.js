@@ -324,7 +324,7 @@ export default function CommentModal({
                   user?._id === item.user?._id || user?.accountType === "admin";
                 const isUserPurged = !item.user;
                 const isDeleted =
-                  item.content === "Account revoked by admin" ||
+                  item.content === "Message revoked by admin" ||
                   item.content?.includes("[Deleted]");
                 const userVote = isUserInArray(item.likes, user?._id)
                   ? "like"
@@ -345,6 +345,10 @@ export default function CommentModal({
 
                 const handleProfileClick = () => {
                   if (isUserPurged) return;
+
+                  // Close the modal before navigating
+                  onClose();
+
                   setTimeout(() => {
                     if (user?._id === item.user?._id) {
                       navigation.navigate("YouTab");
@@ -353,7 +357,7 @@ export default function CommentModal({
                         userName: item.user.userName,
                       });
                     }
-                  }, 150);
+                  }, 150); // The slight delay ensures the modal closing animation starts smoothly
                 };
 
                 return (

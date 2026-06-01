@@ -163,7 +163,10 @@ export default function SinglePostScreen() {
     if (user?._id === targetUser._id) {
       navigation.navigate("ProfileScreen");
     } else {
-      navigation.navigate("ProfileScreen", { userName: targetUser.userName });
+      // Correctly route to OtherUserProfileScreen
+      navigation.navigate("OtherUserProfileScreen", {
+        userName: targetUser.userName,
+      });
     }
   };
 

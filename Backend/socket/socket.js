@@ -16,16 +16,19 @@ const io = new Server(server, {
 const userSocketMap = {};
 
 export const getReceiverSocketId = (receiverId) => {
-  return userSocketMap[receiverId];
+  // 🚨 FIXED: Force String to prevent MongoDB ObjectId mismatches!
+  return userSocketMap[String(receiverId)];
 };
 
 io.on("connection", (socket) => {
   console.log(`📡 A client connected. Socket Session ID: ${socket.id}`);
 
   const userId = socket.handshake.query.userId;
+  console.log(`👤 User ID mapped: ${userId}`);
 
   if (userId && userId !== "undefined") {
-    userSocketMap[userId] = socket.id;
+    // 🚨 FIXED: Map using String
+    userSocketMap[String(userId)] = socket.id;
   }
 
   io.emit("getOnlineUsers", Object.keys(userSocketMap));
@@ -33,7 +36,8 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     console.log(`🔌 Client disconnected. Session ID: ${socket.id}`);
     if (userId) {
-      delete userSocketMap[userId];
+      // 🚨 FIXED: Delete using String
+      delete userSocketMap[String(userId)];
     }
 
     io.emit("getOnlineUsers", Object.keys(userSocketMap));

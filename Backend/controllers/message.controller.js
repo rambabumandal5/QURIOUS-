@@ -35,10 +35,20 @@ export const sendMessage = async (req, res) => {
     conversation.lastMessage = newMessage._id;
     await conversation.save({ validateBeforeSave: false });
 
+    // 🔥 ADDED DEBUG LOGS
+    console.log("-----------------------------------------");
+    console.log("📩 MESSAGE INITIATED!");
+    console.log("Target Receiver ID:", String(receiverId));
+
     const receiverSocketId = getReceiverSocketId(receiverId);
+
     if (receiverSocketId) {
+      console.log("✅ MATCH FOUND! Emitting to socket:", receiverSocketId);
       io.to(receiverSocketId).emit("newMessage", newMessage);
+    } else {
+      console.log("❌ NO MATCH FOUND! Receiver is offline or ID mismatch.");
     }
+    console.log("-----------------------------------------");
 
     return res.status(201).json({
       message: "Message sent successfully",
@@ -88,7 +98,7 @@ export const getMessages = async (req, res) => {
 // 🔥 3. NEW: Controller to get or create a conversation when clicking "Message" on a profile
 export const getOrCreateConversation = async (req, res) => {
   try {
-    const currentUserId = req.user._id; 
+    const currentUserId = req.user._id;
     const { targetUserId } = req.body;
 
     if (!targetUserId) {
@@ -97,7 +107,7 @@ export const getOrCreateConversation = async (req, res) => {
 
     // Check if conversation already exists between these two users
     let conversation = await Conversation.findOne({
-      participants: { $all: [currentUserId, targetUserId] }
+      participants: { $all: [currentUserId, targetUserId] },
     });
 
     // If it exists, return it
@@ -107,16 +117,15 @@ export const getOrCreateConversation = async (req, res) => {
 
     // If it doesn't exist, create an empty one
     const newConversation = await Conversation.create({
-      participants: [currentUserId, targetUserId]
+      participants: [currentUserId, targetUserId],
     });
 
     return res.status(201).json(newConversation);
-
   } catch (error) {
     console.error("Error in getOrCreateConversation:", error);
-    return res.status(500).json({ 
+    return res.status(500).json({
       message: "Internal server error",
-      error: error.message
+      error: error.message,
     });
   }
 };

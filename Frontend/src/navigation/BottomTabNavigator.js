@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useContext } from "react";
+import React, { useRef, useEffect } from "react";
 import {
   Animated,
   View,
@@ -10,22 +10,15 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createStackNavigator } from "@react-navigation/stack";
 import { Ionicons } from "@expo/vector-icons";
 
-// Import Auth context to guard navigation paths
-import { AuthContext } from "../context/AuthContext";
-
-// Import screens using your exact folder path structure
+// Import screens
 import HomeScreen from "../screens/HomeScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import EditProfileScreen from "../screens/EditProfileScreen";
 import CreateScreen from "../screens/CreateScreen";
 import OtherUserProfileScreen from "../screens/OtherUserProfileScreen";
 import SinglePostScreen from "../screens/singlePostScreen";
-
-// Import messaging screens
 import ChatListScreen from "../screens/ChatListScreen";
 import ChatScreen from "../screens/ChatScreen";
-
-// Import Admin Dashboard
 import AdminDashboardScreen from "../screens/AdminDashboardScreen";
 
 const Tab = createBottomTabNavigator();
@@ -51,8 +44,7 @@ function MessageStackNavigator() {
   );
 }
 
-const PaytmTabButton = (props) => {
-  const { children, onPress, accessibilityState } = props;
+const PaytmTabButton = ({ children, onPress, accessibilityState }) => {
   const focused = accessibilityState?.selected ?? false;
   const animationValue = useRef(new Animated.Value(focused ? 1 : 0)).current;
 
@@ -111,7 +103,6 @@ function MainTabNavigator() {
           tabBarButton: PaytmTabButton,
         }}
       />
-
       <Tab.Screen
         name="YouTab"
         component={ProfileStackNavigator}
@@ -126,7 +117,6 @@ function MainTabNavigator() {
           tabBarButton: PaytmTabButton,
         }}
       />
-
       <Tab.Screen
         name="MessageTab"
         component={MessageStackNavigator}
@@ -160,16 +150,34 @@ export default function BottomTabNavigator() {
       />
       <RootStack.Screen name="SinglePostScreen" component={SinglePostScreen} />
 
-      {/* Unconditional registration fixes the initialization race-condition crash */}
+      {/* 🔥 Admin Dashboard with Bulletproof Header Fix */}
       <RootStack.Screen
         name="AdminDashboardScreen"
         component={AdminDashboardScreen}
-        options={{
+        options={({ navigation }) => ({
           headerShown: true,
-          title: "Moderation Control Hub",
-          headerTintColor: "#fff",
-          headerStyle: { backgroundColor: "#1E293B" },
-        }}
+          headerTitle: "Control Hub",
+          headerStyle: {
+            backgroundColor: "#F8FAFC",
+            elevation: 0,
+            shadowOpacity: 0,
+          },
+          headerTitleStyle: {
+            fontWeight: "700",
+            color: "#0F172A",
+            fontSize: 18,
+          },
+          // This forces an icon-only back button
+          headerLeft: () => (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => navigation.goBack()}
+              style={{ marginLeft: 16, paddingVertical: 8, paddingRight: 8 }}
+            >
+              <Ionicons name="chevron-back" size={28} color="#0F172A" />
+            </TouchableOpacity>
+          ),
+        })}
       />
     </RootStack.Navigator>
   );
@@ -187,7 +195,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    overflow: "visible",
     elevation: 25,
     shadowColor: "#000000",
     shadowOffset: { width: 0, height: -4 },
@@ -198,7 +205,6 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    overflow: "visible",
   },
   activeWhiteCircle: {
     width: 54,
@@ -208,7 +214,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     elevation: 6,
-    shadowColor: "#000000",
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 6,

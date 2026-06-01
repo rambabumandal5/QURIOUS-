@@ -8,10 +8,14 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // Optimized to fetch both items simultaneously
   const checkLoginStatus = async () => {
     try {
-      const userToken = await AsyncStorage.getItem("userToken");
-      const userData = await AsyncStorage.getItem("userData");
+      const [[, userToken], [, userData]] = await AsyncStorage.multiGet([
+        "userToken",
+        "userData",
+      ]);
+
       if (userToken && userData) {
         setUser(JSON.parse(userData));
       }
@@ -38,34 +42,31 @@ export const AuthProvider = ({ children }) => {
       const response = await api.post("/user/signin", payload);
       const { activeToken, userData } = response.data;
 
-      await AsyncStorage.setItem("userToken", activeToken);
-      await AsyncStorage.setItem("userData", JSON.stringify(userData));
+      // Save in parallel
+      await Promise.all([
+        AsyncStorage.setItem("userToken", activeToken),
+        AsyncStorage.setItem("userData", JSON.stringify(userData)),
+      ]);
 
       setUser(userData);
       return { success: true };
     } catch (error) {
-      console.log("Login Error Raw:", error.response?.data);
-
-      let backendMsg = "Login failed. Check your credentials.";
       const responseData = error.response?.data;
+      let backendMsg = "Login failed. Check your credentials.";
 
       if (responseData) {
-        if (typeof responseData === "string") {
-          try {
-            const parsed = JSON.parse(responseData);
-            backendMsg = parsed.message || parsed.error || backendMsg;
-          } catch (e) {
-            backendMsg = responseData;
-          }
-        } else {
-          backendMsg = responseData.message || responseData.error || backendMsg;
+        try {
+          const parsed =
+            typeof responseData === "string"
+              ? JSON.parse(responseData)
+              : responseData;
+          backendMsg = parsed.message || parsed.error || backendMsg;
+        } catch (e) {
+          backendMsg = responseData;
         }
       }
 
-      return {
-        success: false,
-        message: backendMsg,
-      };
+      return { success: false, message: backendMsg };
     }
   };
 
@@ -81,9 +82,8 @@ export const AuthProvider = ({ children }) => {
 
       return { success: true };
     } catch (error) {
-      console.log("Signup Error:", error.response?.data);
-      let backendMsg = "Failed to create account.";
       const responseData = error.response?.data;
+      let backendMsg = "Failed to create account.";
 
       if (responseData) {
         backendMsg =
@@ -92,32 +92,23 @@ export const AuthProvider = ({ children }) => {
             : responseData.message || responseData.error || backendMsg;
       }
 
-      return {
-        success: false,
-        message: backendMsg,
-      };
+      return { success: false, message: backendMsg };
     }
   };
 
   const logout = async () => {
     setIsLoading(true);
     setUser(null);
-    await AsyncStorage.removeItem("userToken");
-    await AsyncStorage.removeItem("userData");
+    await AsyncStorage.multiRemove(["userToken", "userData"]);
     setIsLoading(false);
   };
 
-  // 🔥 THE FIX IS HERE: Modified Interceptor
   useEffect(() => {
     const responseInterceptor = api.interceptors.response.use(
-      (response) => {
-        return response;
-      },
+      (response) => response,
       async (error) => {
-        if (error.response && error.response.status === 401) {
+        if (error.response?.status === 401) {
           const originalRequest = error.config;
-
-          // Only trigger auto-logout if the request was NOT for the signin route
           if (
             originalRequest.url &&
             !originalRequest.url.includes("/user/signin")

@@ -46,7 +46,7 @@ export default function PostCard({
   disableProfileClick = false,
   onOpenComments,
   onPostDeleted,
-  onPostUpdated, // 🌟 UI callback for when a post gets successfully edited
+  onPostUpdated,
   onVote,
 }) {
   const navigation = useNavigation();
@@ -136,7 +136,10 @@ export default function PostCard({
     if (isOwner) {
       navigation.navigate("YouTab");
     } else {
-      navigation.navigate("OtherUserProfile", { userName: post.user.userName });
+      // 🔥 FIX: Ensured safe-chaining so 'userName is missing' crash won't happen here
+      navigation.navigate("OtherUserProfile", {
+        userName: post.user?.userName,
+      });
     }
   };
 
@@ -210,7 +213,6 @@ export default function PostCard({
 
     setIsUpdatingPost(true);
     try {
-      // Using standard JSON properties matching the backend destructuring values
       const response = await api.put(`/post/editPost/${post._id}`, {
         title: editTitle.trim(),
         content: editContent.trim(),
@@ -222,7 +224,6 @@ export default function PostCard({
       setIsEditModalVisible(false);
 
       if (onPostUpdated) {
-        // Informs Parent view (like HomeScreen) to replace or re-fetch item state updates
         onPostUpdated(
           response.data.updatedPost || {
             ...post,
@@ -514,7 +515,7 @@ export default function PostCard({
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* 🌟 EDIT POST SHEET COMPACT DIALOG MODAL */}
+      {/* EDIT POST SHEET COMPACT DIALOG MODAL */}
       <Modal
         visible={isEditModalVisible}
         transparent={true}

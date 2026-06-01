@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, useMemo } from "react";
+import React, { useState, useEffect, useContext, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -43,7 +43,10 @@ export default function SinglePostScreen() {
   const route = useRoute();
   const navigation = useNavigation();
   const { user } = useContext(AuthContext);
-  const { postId } = route.params || {};
+  const { postId, highlightCommentId } = route.params || {};
+
+  // Create a ref for the FlatList to enable programmatic scrolling
+  const flatListRef = useRef(null);
 
   const [post, setPost] = useState(null);
   const [comments, setComments] = useState([]);
@@ -52,6 +55,8 @@ export default function SinglePostScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [editingCommentId, setEditingCommentId] = useState(null);
   const [replyingTo, setReplyingTo] = useState(null);
+
+  const isAdmin = user?.accountType === "admin";
 
   const isUserInArray = (arr, userId) => {
     if (!arr || !userId) return false;
@@ -107,6 +112,7 @@ export default function SinglePostScreen() {
   );
 
   const fetchCommentsData = async () => {
+    if (!postId) return;
     try {
       const res = await api.get(`/comment/getAllComment/${postId}`);
       setComments(res.data.comments || []);
@@ -131,13 +137,28 @@ export default function SinglePostScreen() {
     init();
   }, [postId]);
 
-  // 🔥 CENTRALIZED PROFILE NAVIGATION LOGIC (WITH NESTED ROUTING SUPPORT)
+  // Handle auto-scrolling to the targeted comment for Admins
+  useEffect(() => {
+    if (isAdmin && highlightCommentId && processedComments.length > 0) {
+      const targetIndex = processedComments.findIndex(
+        (c) => String(c._id) === String(highlightCommentId),
+      );
+
+      if (targetIndex !== -1) {
+        // Short timeout allows the thread to finish rendering layout before scrolling
+        setTimeout(() => {
+          flatListRef.current?.scrollToIndex({
+            index: targetIndex,
+            animated: true,
+            viewPosition: 0.3, // Positions targeted comment comfortably near view-center
+          });
+        }, 500);
+      }
+    }
+  }, [processedComments, highlightCommentId, isAdmin]);
+
   const handleProfileNavigation = (targetUser) => {
     if (!targetUser) return;
-
-    // NOTE: If ProfileScreen lives inside a BottomTab Navigator,
-    // change standard navigate to use the nested format below instead:
-    // navigation.navigate("YourTabNavigatorName", { screen: "ProfileScreen", params: { userName: targetUser.userName } });
 
     if (user?._id === targetUser._id) {
       navigation.navigate("ProfileScreen");
@@ -230,8 +251,6 @@ export default function SinglePostScreen() {
   };
 
   const handleDeleteComment = async (commentId) => {
-    const isAdmin = user?.accountType === "admin";
-
     Alert.alert(
       isAdmin ? "Admin Moderation" : "Delete Comment",
       isAdmin
@@ -475,9 +494,14 @@ export default function SinglePostScreen() {
         : null;
 
     const displayDepth = Math.min(item.depth || 0, 4);
-
     const isCommentOwner =
       user?._id && item.user?._id && user._id === item.user._id;
+
+    // Strict validation to verify if this specific card should render with admin highlight
+    const shouldHighlight =
+      isAdmin &&
+      highlightCommentId &&
+      String(item._id) === String(highlightCommentId);
 
     const commentAuthorName = item.user?.name || "User";
     const commentDefaultAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(commentAuthorName)}&background=0088cc&color=fff&size=150`;
@@ -500,146 +524,172 @@ export default function SinglePostScreen() {
         style={[
           styles.commentRowContainer,
           { paddingLeft: 16 + displayDepth * 16 },
+          shouldHighlight && styles.adminHighlightedComment,
         ]}
       >
-        {displayDepth > 0 && (
+        {displayDepth > 0 && !shouldHighlight && (
           <View
             style={[styles.leftLineIndicator, { left: 8 + displayDepth * 16 }]}
           />
         )}
 
         <View style={styles.commentContentWrapper}>
-          {displayDepth > 0 && <Text style={styles.nestingArrow}>↳ </Text>}
+          <View style={{ flex: 1 }}>
+            {/* Professional Grade Admin System Badge */}
+            {shouldHighlight && (
+              <View style={styles.reportBadge}>
+                <Ionicons name="shield-half" size={12} color="#DC2626" />
+                <Text style={styles.reportBadgeText}>
+                  REPORTED COMMENT TARGET
+                </Text>
+              </View>
+            )}
 
-          <TouchableOpacity
-            onPress={() => handleProfileNavigation(item.user)}
-            activeOpacity={0.7}
-            disabled={isUserPurged}
-          >
-            <Image
-              source={{ uri: commentAvatarUri }}
-              style={[styles.commentAvatar, isUserPurged && { opacity: 0.5 }]}
-            />
-          </TouchableOpacity>
+            <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+              {displayDepth > 0 && <Text style={styles.nestingArrow}>↳ </Text>}
 
-          <View style={styles.commentBody}>
-            <TouchableOpacity
-              onPress={() => handleProfileNavigation(item.user)}
-              activeOpacity={0.7}
-              disabled={isUserPurged}
-            >
-              <Text
-                style={[
-                  styles.commentName,
-                  isUserPurged
-                    ? { color: "#9CA3AF", fontStyle: "italic" }
-                    : item.user?.verified
-                      ? { color: "#0088cc" }
-                      : { color: "#111827" },
-                ]}
+              <TouchableOpacity
+                onPress={() => handleProfileNavigation(item.user)}
+                activeOpacity={0.7}
+                disabled={isUserPurged}
               >
-                {isUserPurged
-                  ? "Deactivated Account"
-                  : item.user?.userName || "User"}
-              </Text>
-            </TouchableOpacity>
+                <Image
+                  source={{ uri: commentAvatarUri }}
+                  style={[
+                    styles.commentAvatar,
+                    isUserPurged && { opacity: 0.5 },
+                  ]}
+                />
+              </TouchableOpacity>
 
-            <Text style={[styles.commentText, isDeleted && styles.deletedText]}>
-              {isDeleted ? "This comment was deleted." : item.content}
-            </Text>
-
-            {!isDeleted && (
-              <View style={styles.commentActionsFooter}>
+              <View style={styles.commentBody}>
                 <TouchableOpacity
-                  {...fastButtonProps}
-                  style={styles.actionGroup}
-                  onPress={() => handleVoteComment(item._id, true)}
+                  onPress={() => handleProfileNavigation(item.user)}
+                  activeOpacity={0.7}
+                  disabled={isUserPurged}
                 >
-                  <Ionicons
-                    name={userVote === "like" ? "arrow-up" : "arrow-up-outline"}
-                    size={16}
-                    color={userVote === "like" ? "#10B981" : "#6B7280"}
-                  />
-                  <Text style={styles.actionText}>
-                    {item.likes?.length || 0}
+                  <Text
+                    style={[
+                      styles.commentName,
+                      isUserPurged
+                        ? { color: "#9CA3AF", fontStyle: "italic" }
+                        : item.user?.verified
+                          ? { color: "#0088cc" }
+                          : { color: "#111827" },
+                    ]}
+                  >
+                    {isUserPurged
+                      ? "Deactivated Account"
+                      : item.user?.userName || "User"}
                   </Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  {...fastButtonProps}
-                  style={styles.actionGroup}
-                  onPress={() => handleVoteComment(item._id, false)}
+                <Text
+                  style={[styles.commentText, isDeleted && styles.deletedText]}
                 >
-                  <Ionicons
-                    name={
-                      userVote === "dislike"
-                        ? "arrow-down"
-                        : "arrow-down-outline"
-                    }
-                    size={16}
-                    color={userVote === "dislike" ? "#EF4444" : "#6B7280"}
-                  />
-                  <Text style={styles.actionText}>
-                    {item.dislikes?.length || 0}
-                  </Text>
-                </TouchableOpacity>
+                  {isDeleted ? "This comment was deleted." : item.content}
+                </Text>
 
-                <TouchableOpacity
-                  {...fastButtonProps}
-                  style={styles.actionGroup}
-                  onPress={() => {
-                    setReplyingTo(item);
-                    setNewComment("");
-                    setEditingCommentId(null);
-                  }}
-                >
-                  <Ionicons
-                    name="chatbubble-outline"
-                    size={14}
-                    color="#6B7280"
-                  />
-                  <Text style={styles.actionText}>Reply</Text>
-                </TouchableOpacity>
+                {!isDeleted && (
+                  <View style={styles.commentActionsFooter}>
+                    <TouchableOpacity
+                      {...fastButtonProps}
+                      style={styles.actionGroup}
+                      onPress={() => handleVoteComment(item._id, true)}
+                    >
+                      <Ionicons
+                        name={
+                          userVote === "like" ? "arrow-up" : "arrow-up-outline"
+                        }
+                        size={16}
+                        color={userVote === "like" ? "#10B981" : "#6B7280"}
+                      />
+                      <Text style={styles.actionText}>
+                        {item.likes?.length || 0}
+                      </Text>
+                    </TouchableOpacity>
 
-                {isCommentOwner && (
-                  <>
+                    <TouchableOpacity
+                      {...fastButtonProps}
+                      style={styles.actionGroup}
+                      onPress={() => handleVoteComment(item._id, false)}
+                    >
+                      <Ionicons
+                        name={
+                          userVote === "dislike"
+                            ? "arrow-down"
+                            : "arrow-down-outline"
+                        }
+                        size={16}
+                        color={userVote === "dislike" ? "#EF4444" : "#6B7280"}
+                      />
+                      <Text style={styles.actionText}>
+                        {item.dislikes?.length || 0}
+                      </Text>
+                    </TouchableOpacity>
+
                     <TouchableOpacity
                       {...fastButtonProps}
                       style={styles.actionGroup}
                       onPress={() => {
-                        setEditingCommentId(item._id);
-                        setNewComment(item.content);
-                        setReplyingTo(null);
+                        setReplyingTo(item);
+                        setNewComment("");
+                        setEditingCommentId(null);
                       }}
                     >
                       <Ionicons
-                        name="pencil-outline"
+                        name="chatbubble-outline"
                         size={14}
-                        color="#0088cc"
+                        color="#6B7280"
                       />
-                      <Text style={[styles.actionText, { color: "#0088cc" }]}>
-                        Edit
-                      </Text>
+                      <Text style={styles.actionText}>Reply</Text>
                     </TouchableOpacity>
 
-                    <TouchableOpacity
-                      {...fastButtonProps}
-                      style={styles.actionGroup}
-                      onPress={() => handleDeleteComment(item._id)}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={14}
-                        color="#EF4444"
-                      />
-                      <Text style={[styles.actionText, { color: "#EF4444" }]}>
-                        Delete
-                      </Text>
-                    </TouchableOpacity>
-                  </>
+                    {isCommentOwner && (
+                      <>
+                        <TouchableOpacity
+                          {...fastButtonProps}
+                          style={styles.actionGroup}
+                          onPress={() => {
+                            setEditingCommentId(item._id);
+                            setNewComment(item.content);
+                            setReplyingTo(null);
+                          }}
+                        >
+                          <Ionicons
+                            name="pencil-outline"
+                            size={14}
+                            color="#0088cc"
+                          />
+                          <Text
+                            style={[styles.actionText, { color: "#0088cc" }]}
+                          >
+                            Edit
+                          </Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                          {...fastButtonProps}
+                          style={styles.actionGroup}
+                          onPress={() => handleDeleteComment(item._id)}
+                        >
+                          <Ionicons
+                            name="trash-outline"
+                            size={14}
+                            color="#EF4444"
+                          />
+                          <Text
+                            style={[styles.actionText, { color: "#EF4444" }]}
+                          >
+                            Delete
+                          </Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
+                  </View>
                 )}
               </View>
-            )}
+            </View>
           </View>
         </View>
       </View>
@@ -657,6 +707,7 @@ export default function SinglePostScreen() {
         keyboardVerticalOffset={Platform.OS === "ios" ? 90 : 0}
       >
         <FlatList
+          ref={flatListRef}
           style={{ flex: 1 }}
           contentContainerStyle={{ paddingBottom: 20 }}
           data={processedComments}
@@ -669,6 +720,17 @@ export default function SinglePostScreen() {
             </Text>
           }
           keyboardShouldPersistTaps="handled"
+          // Failsafe layout index handler (prevents crashes if FlatList hasn't fully drawn layouts)
+          onScrollToIndexFailed={(info) => {
+            const wait = new Promise((resolve) => setTimeout(resolve, 200));
+            wait.then(() => {
+              flatListRef.current?.scrollToIndex({
+                index: info.index,
+                animated: true,
+                viewPosition: 0.3,
+              });
+            });
+          }}
         />
 
         {replyingTo && (
@@ -824,9 +886,9 @@ const styles = StyleSheet.create({
   commentRowContainer: {
     flexDirection: "row",
     paddingRight: 16,
-    marginBottom: 16,
+    paddingLeft: 16,
     position: "relative",
-    marginTop: 12,
+    paddingVertical: 8,
   },
   leftLineIndicator: {
     position: "absolute",
@@ -907,5 +969,41 @@ const styles = StyleSheet.create({
     marginLeft: 10,
     justifyContent: "center",
     alignItems: "center",
+  },
+
+  // Professional Graded Administration System Design Styles
+  adminHighlightedComment: {
+    backgroundColor: "#FFF5F5", // Light premium micro-crimson canvas fill
+    borderColor: "#FCA5A5", // Refined light red borders
+    borderWidth: 1,
+    borderLeftWidth: 5, // Bold asymmetrical left accent indicator line
+    borderLeftColor: "#EF4444", // Vivid system alert warning color
+    borderRadius: 8,
+    marginHorizontal: 12, // Clear spatial insulation from rest of feed
+    marginVertical: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 12,
+    shadowColor: "#EF4444",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  reportBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "#FEE2E2",
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+    marginBottom: 8,
+  },
+  reportBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#991B1B",
+    letterSpacing: 0.4,
   },
 });

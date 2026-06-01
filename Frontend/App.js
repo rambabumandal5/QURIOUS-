@@ -15,7 +15,6 @@ import LoginScreen from "./src/screens/LoginScreen";
 import SignupScreen from "./src/screens/SignupScreen";
 import ChatListScreen from "./src/screens/ChatListScreen";
 import ChatScreen from "./src/screens/ChatScreen";
-// 🔥 IMPORT YOUR PROFILE SCREEN HERE (Double check your file path)
 import ProfileScreen from "./src/screens/ProfileScreen";
 
 const Stack = createStackNavigator();
@@ -43,8 +42,6 @@ function RootNavigator() {
           />
           <Stack.Screen name="ChatList" component={ChatListScreen} />
           <Stack.Screen name="ChatScreen" component={ChatScreen} />
-
-          {/* 🔥 ADD THIS LINE SO SINGLEPOSTSCREEN CAN NAVIGATE HERE DIRECTLY */}
           <Stack.Screen name="ProfileScreen" component={ProfileScreen} />
         </>
       ) : (

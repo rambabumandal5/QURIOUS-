@@ -308,7 +308,7 @@ export default function CommentModal({
 
           {loading ? (
             <View style={styles.loadingWrapper}>
-              <ActivityIndicator color="#0088cc" size="large" />
+              <ActivityIndicator color="#0084FF" size="large" />
             </View>
           ) : (
             <FlatList
@@ -405,7 +405,7 @@ export default function CommentModal({
                                 isUserPurged
                                   ? { color: "#9CA3AF", fontStyle: "italic" }
                                   : {
-                                      color: isVerified ? "#0088cc" : "#1F2937",
+                                      color: isVerified ? "#0084FF" : "#1F2937",
                                     },
                               ]}
                               numberOfLines={1}
@@ -413,14 +413,37 @@ export default function CommentModal({
                               {displayUserName}
                             </Text>
 
-                            {isVerified && !isUserPurged && (
-                              <Ionicons
-                                name="checkmark-circle"
-                                size={isReply ? 12 : 14}
-                                color="#0088cc"
-                                style={{ marginLeft: 3 }}
-                              />
-                            )}
+                            {/* 🔥 Admin Badge */}
+                            {!isUserPurged &&
+                              item.user?.accountType === "admin" && (
+                                <View style={styles.adminBadgeComment}>
+                                  <Ionicons
+                                    name="hammer"
+                                    size={isReply ? 8 : 9}
+                                    color="#fff"
+                                  />
+                                  <Text
+                                    style={[
+                                      styles.adminTextComment,
+                                      isReply && { fontSize: 7 },
+                                    ]}
+                                  >
+                                    Admin
+                                  </Text>
+                                </View>
+                              )}
+
+                            {/* 🔥 Verified Tick (Only shows if verified AND not an admin) */}
+                            {isVerified &&
+                              !isUserPurged &&
+                              item.user?.accountType !== "admin" && (
+                                <Ionicons
+                                  name="checkmark-circle"
+                                  size={isReply ? 12 : 14}
+                                  color="#0084FF"
+                                  style={{ marginLeft: 3 }}
+                                />
+                              )}
                           </TouchableOpacity>
 
                           {/* Top Right Header Action Row */}
@@ -449,7 +472,6 @@ export default function CommentModal({
                               </>
                             )}
 
-                            {/* Preserved: Report Button for non-owners */}
                             {!isOwner && !isDeleted && !isUserPurged && (
                               <TouchableOpacity
                                 onPress={() => handleReportComment(item._id)}
@@ -488,7 +510,7 @@ export default function CommentModal({
                                 }
                                 size={17}
                                 color={
-                                  userVote === "like" ? "#0088cc" : "#6B7280"
+                                  userVote === "like" ? "#0084FF" : "#6B7280"
                                 }
                               />
                               <Text
@@ -712,6 +734,23 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   commentUser: { fontSize: 14, fontWeight: "600" },
+
+  adminBadgeComment: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#7C3AED", // Distinct deep purple
+    paddingHorizontal: 4,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+    marginLeft: 5,
+  },
+  adminTextComment: {
+    color: "#fff",
+    fontSize: 8,
+    fontWeight: "700",
+    marginLeft: 2,
+  },
+
   commentActions: { flexDirection: "row", alignItems: "center" },
   commentText: { fontSize: 15, color: "#374151", lineHeight: 21 },
   commentTextDeleted: { color: "#9CA3AF", fontStyle: "italic" },
@@ -732,7 +771,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
     fontWeight: "500",
   },
-  activeLikeText: { color: "#0088cc", fontWeight: "600" },
+  activeLikeText: { color: "#0084FF", fontWeight: "600" },
   activeDislikeText: { color: "#EF4444", fontWeight: "600" },
   replyingBanner: {
     flexDirection: "row",
@@ -794,7 +833,7 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   postBtn: {
-    backgroundColor: "#0088cc",
+    backgroundColor: "#0084FF",
     width: 32,
     height: 32,
     borderRadius: 16,

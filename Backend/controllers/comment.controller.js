@@ -5,10 +5,10 @@ import { Post } from "../models/post.models.js";
 export const createComment = async (req, res) => {
   try {
     const { userId } = req;
-    
+
     // 🔥 CRITICAL FIX 1: We must destructure exactly "ParentcommentId" (Capital P) to match your route!
-    const { postId, ParentcommentId } = req.params; 
-    
+    const { postId, ParentcommentId } = req.params;
+
     // 🔥 CRITICAL FIX 2: We also pull from req.body as a bulletproof backup
     const { content, parentComment, commentId } = req.body;
 
@@ -29,17 +29,23 @@ export const createComment = async (req, res) => {
     // Populate the user AND the parentComment so the frontend has the full tree
     const populatedComment = await Comment.findById(newComment._id)
       .populate("user", "userName profileUrl accountType")
-      .populate("parentComment"); 
+      .populate("parentComment");
 
-    await Post.findByIdAndUpdate(postId, { $push: { comments: newComment._id } });
-    await User.findByIdAndUpdate(userId, { $push: { comments: newComment._id } });
+    await Post.findByIdAndUpdate(postId, {
+      $push: { comments: newComment._id },
+    });
+    await User.findByIdAndUpdate(userId, {
+      $push: { comments: newComment._id },
+    });
 
     return res.status(201).json({
       message: "Comment created successfully",
       comment: populatedComment,
     });
   } catch (error) {
-    return res.status(500).json({ message: "Error in createComment", error: error.message });
+    return res
+      .status(500)
+      .json({ message: "Error in createComment", error: error.message });
   }
 };
 
@@ -49,13 +55,13 @@ export const getComment = async (req, res) => {
 
     const comment = await Comment.findById(commentId).populate(
       "user",
-      "userName profileUrl accountType"
+      "userName profileUrl accountType",
     );
 
     if (!comment) {
       return res.status(404).json({ message: "Comment not found" });
     }
-    
+
     return res.status(200).json({ comment });
   } catch (error) {
     return res.status(500).json({
@@ -65,40 +71,38 @@ export const getComment = async (req, res) => {
   }
 };
 
+// controllers/comment.controller.js
+
 export const getAllComment = async (req, res) => {
   try {
     const { postId } = req.params;
-    
-    // Ensure we populate the user AND everything needed for the UI
+
+    // 🔥 THE FIX: Added "verified accountType" to the populate string
     const comments = await Comment.find({ post: postId })
-      .sort({ createdAt: -1 })
-      .populate("user", "userName profileUrl accountType"); 
-    
-    // If 'likes' and 'dislikes' are arrays of ObjectIds, 
-    // they are available on the document automatically.
+      .populate("user", "name userName profileUrl verified accountType")
+      .sort({ createdAt: 1 });
 
     return res.status(200).json({ comments });
   } catch (error) {
-    return res.status(500).json({ 
-      message: "Error fetching all comments", 
-      error: error.message 
+    return res.status(500).json({
+      message: "Something went wrong fetching comments",
+      error: error.message,
     });
   }
 };
-
 export const getMyComments = async (req, res) => {
   try {
     const { userId } = req;
-    
+
     const comments = await Comment.find({ user: userId })
       .populate("post", "title")
       .sort({ createdAt: -1 });
-      
+
     return res.status(200).json({ comments });
   } catch (error) {
-    return res.status(500).json({ 
-      message: "Error fetching user comments", 
-      error: error.message 
+    return res.status(500).json({
+      message: "Error fetching user comments",
+      error: error.message,
     });
   }
 };
@@ -111,27 +115,31 @@ export const editComment = async (req, res) => {
 
     // Removed postId check as it isn't utilized in the database query
     if (!content || !commentId) {
-      return res.status(400).json({ message: "Missing required fields: content or commentId" });
+      return res
+        .status(400)
+        .json({ message: "Missing required fields: content or commentId" });
     }
-    
+
     const updatedComment = await Comment.findOneAndUpdate(
       { _id: commentId, user: userId },
       { content },
-      { new: true }
+      { new: true },
     );
-    
+
     if (!updatedComment) {
-      return res.status(404).json({ message: "Couldn't find comment or you are not authorized" });
+      return res
+        .status(404)
+        .json({ message: "Couldn't find comment or you are not authorized" });
     }
-    
-    return res.status(200).json({ 
-      message: "Updated successfully", 
-      updatedComment 
+
+    return res.status(200).json({
+      message: "Updated successfully",
+      updatedComment,
     });
   } catch (error) {
-    return res.status(500).json({ 
+    return res.status(500).json({
       message: "Something went wrong in comment edit controller",
-      error: error.message
+      error: error.message,
     });
   }
 };
@@ -139,7 +147,7 @@ export const editComment = async (req, res) => {
 export const deleteComment = async (req, res) => {
   try {
     const { commentId } = req.params;
-    
+
     // 1. Find the comment
     const comment = await Comment.findById(commentId);
     if (!comment) {
@@ -151,8 +159,8 @@ export const deleteComment = async (req, res) => {
     const isAdmin = req.user.accountType === "admin";
 
     if (!isAuthor && !isAdmin) {
-      return res.status(403).json({ 
-        message: "Unauthorized: You can only delete your own comments." 
+      return res.status(403).json({
+        message: "Unauthorized: You can only delete your own comments.",
       });
     }
 
@@ -163,16 +171,15 @@ export const deleteComment = async (req, res) => {
     if (comment.post) {
       // Assuming you imported Post model at the top of this file
       await Post.findByIdAndUpdate(comment.post, {
-        $pull: { comments: commentId }
+        $pull: { comments: commentId },
       });
     }
 
     return res.status(200).json({ message: "Comment deleted successfully" });
-
   } catch (error) {
-    return res.status(500).json({ 
-      message: "Something went wrong deleting the comment", 
-      error: error.message 
+    return res.status(500).json({
+      message: "Something went wrong deleting the comment",
+      error: error.message,
     });
   }
 };

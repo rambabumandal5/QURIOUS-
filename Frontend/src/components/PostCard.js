@@ -55,15 +55,12 @@ export default function PostCard({
   const [likes, setLikes] = useState(post.likes || []);
   const [dislikes, setDislikes] = useState(post.dislikes || []);
 
-  // Modal control states
   const [isReportModalVisible, setIsReportModalVisible] = useState(false);
   const [isEditModalVisible, setIsEditModalVisible] = useState(false);
 
-  // Reporting parameters
   const [typedReason, setTypedReason] = useState("");
   const [typedDescription, setTypedDescription] = useState("");
 
-  // Post Editing parameters
   const [editTitle, setEditTitle] = useState(post.title || "");
   const [editContent, setEditContent] = useState(post.content || "");
   const [editCategory, setEditCategory] = useState(post.category || "Social");
@@ -136,7 +133,6 @@ export default function PostCard({
     if (isOwner) {
       navigation.navigate("YouTab");
     } else {
-      // 🔥 FIX: Ensured safe-chaining so 'userName is missing' crash won't happen here
       navigation.navigate("OtherUserProfile", {
         userName: post.user?.userName,
       });
@@ -289,7 +285,6 @@ export default function PostCard({
 
   return (
     <View style={styles.card}>
-      {/* HEADER SECTION */}
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.authorInfo}
@@ -303,8 +298,18 @@ export default function PostCard({
                 {authorName}
               </Text>
 
+              {/* 🔥 NEW: Admin Badge Logic */}
+              {!post.anonymous && post.user?.accountType === "admin" && (
+                <View style={styles.adminBadgeFeed}>
+                  <Ionicons name="hammer" size={10} color="#fff" />
+                  <Text style={styles.adminTextFeed}>Admin</Text>
+                </View>
+              )}
+
+              {/* Existing Verified Badge */}
               {!post.anonymous &&
                 post.user &&
+                post.user.accountType !== "admin" && // Optional: hide normal verified badge if they are admin
                 (post.user.verified === true ? (
                   <View style={styles.verifiedBadgeFeed}>
                     <Ionicons name="checkmark-circle" size={11} color="#fff" />
@@ -355,7 +360,6 @@ export default function PostCard({
         </View>
       </View>
 
-      {/* CONTENT BODY */}
       <TouchableOpacity
         onPress={handleBodyClick}
         activeOpacity={0.93}
@@ -376,7 +380,6 @@ export default function PostCard({
         ) : null}
       </TouchableOpacity>
 
-      {/* INTERACTIVE ACTIONS FOOTER ROW */}
       <View style={styles.actionRow}>
         <TouchableOpacity
           style={[
@@ -449,7 +452,6 @@ export default function PostCard({
         </TouchableOpacity>
       </View>
 
-      {/* REPORT INPUT SHEET COMPACT DIALOG MODAL */}
       <Modal
         visible={isReportModalVisible}
         transparent={true}
@@ -515,7 +517,6 @@ export default function PostCard({
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* EDIT POST SHEET COMPACT DIALOG MODAL */}
       <Modal
         visible={isEditModalVisible}
         transparent={true}
@@ -558,7 +559,6 @@ export default function PostCard({
                 textAlignVertical="top"
               />
 
-              {/* Category Selector Buttons */}
               <Text style={styles.inputLabel}>Category</Text>
               <View style={styles.categorySelectorRow}>
                 {["Social", "Health", "Education"].map((cat) => {
@@ -586,7 +586,6 @@ export default function PostCard({
                 })}
               </View>
 
-              {/* Anonymous Toggle Row */}
               <View style={styles.toggleRow}>
                 <View>
                   <Text style={styles.toggleLabel}>Post Anonymously</Text>
@@ -690,6 +689,24 @@ const styles = StyleSheet.create({
     maxHeight: 22,
     maxWidth: 120,
   },
+
+  // 🔥 NEW: Admin Badge Styles
+  adminBadgeFeed: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#7C3AED", // Distinct deep purple
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 6,
+    marginLeft: 6,
+  },
+  adminTextFeed: {
+    color: "#fff",
+    fontSize: 9,
+    fontWeight: "700",
+    marginLeft: 2,
+  },
+
   verifiedBadgeFeed: {
     flexDirection: "row",
     alignItems: "center",

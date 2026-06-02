@@ -22,7 +22,7 @@ export default function SearchScreen({ navigation }) {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  // 🔥 FIXED: Real-time search that relies on the backend, not local filtering
+  // Real-time search executing backend queries
   useEffect(() => {
     const fetchSearchResults = async () => {
       if (query.trim().length === 0) {
@@ -36,7 +36,7 @@ export default function SearchScreen({ navigation }) {
         const postPromise = api.get(`/post/allPost?search=${query}`);
         const userPromise = api.get(`/user/all?search=${query}`);
 
-        // allSettled ensures if one API fails, the other still loads data
+        // Wait for both search API calls using allSettled
         const [postRes, userRes] = await Promise.allSettled([
           postPromise,
           userPromise,

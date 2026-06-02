@@ -6,7 +6,7 @@ export const toggleVote = async (req, res) => {
   try {
     const { type, typeId } = req.params;
     const { isLike } = req.body;
-    const userId = req.userId; // Extracted from auth validation middleware
+    const userId = req.userId; // Extracted from authentication middleware
 
     if (!userId) {
       return res.status(401).json({ message: "Unauthorized access. Missing credentials." });
@@ -23,16 +23,16 @@ export const toggleVote = async (req, res) => {
       return res.status(404).json({ message: `${type} profile footprint not found.` });
     }
 
-    // Initialize array fallbacks safely
+    // Ensure lists are initialized
     if (!targetItem.likes) targetItem.likes = [];
     if (!targetItem.dislikes) targetItem.dislikes = [];
 
-    // Query existing cross-account tracking log
+    // Check for an existing vote record
     const existingVote = await Vote.findOne({ user: userId, type, typeId });
 
     if (existingVote) {
       if (existingVote.isLike === isLike) {
-        // Option Clicked Again -> Remove vote footprint completely
+        // User clicked the same option: remove vote
         await Vote.findByIdAndDelete(existingVote._id);
         
         if (isLike) {
@@ -41,7 +41,7 @@ export const toggleVote = async (req, res) => {
           targetItem.dislikes = targetItem.dislikes.filter((id) => id.toString() !== userId.toString());
         }
       } else {
-        // Switched vote option selection
+        // User toggled vote option
         existingVote.isLike = isLike;
         await existingVote.save();
 
@@ -54,7 +54,7 @@ export const toggleVote = async (req, res) => {
         }
       }
     } else {
-      // Fresh new unique interactive vote log
+      // Create a new vote record
       await Vote.create({
         user: userId,
         isLike,

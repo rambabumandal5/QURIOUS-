@@ -30,19 +30,19 @@ export default function EditProfileScreen() {
   const [profession, setProfession] = useState(user?.profession || "");
   const [image, setImage] = useState(user?.profileUrl || null);
 
-  // 🛠️ FIX: Separate independent visibility states for passwords
+  // Separate visibility states for password inputs
   const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
 
-  // Document State
+  // Verification document state
   const [proofDocument, setProofDocument] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Google Standard Strong Password Validation Helper
+  // Password security validation helper
   const validatePasswordStrength = (password) => {
-    // Min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special character
+    // Requires 8 characters, with uppercase, lowercase, number, and special character
     const strongPasswordRegex =
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[!@#\$%\^&\*])(?=.{8,})/;
     return strongPasswordRegex.test(password);
@@ -112,7 +112,7 @@ export default function EditProfileScreen() {
     const trimmedOld = oldPassword.trim();
     const trimmedNew = newPassword.trim();
 
-    // 1. Password Presence Verification
+    // Verify that both fields are filled if modifying password
     if ((trimmedOld && !trimmedNew) || (!trimmedOld && trimmedNew)) {
       Alert.alert(
         "Validation Error",
@@ -121,7 +121,7 @@ export default function EditProfileScreen() {
       return;
     }
 
-    // 2. Google Standard Password Security Check
+    // Verify password complexity requirements
     if (trimmedOld && trimmedNew) {
       if (!validatePasswordStrength(trimmedNew)) {
         Alert.alert(
@@ -139,7 +139,7 @@ export default function EditProfileScreen() {
       if (userName) formData.append("userName", userName);
       if (profession) formData.append("profession", profession);
 
-      // Strict Check: Only append if inputs are non-empty strings
+      // Append password updates if present
       if (trimmedOld && trimmedNew) {
         formData.append("oldPassword", trimmedOld);
         formData.append("newPassword", trimmedNew);
@@ -190,7 +190,7 @@ export default function EditProfileScreen() {
       Alert.alert("Success", "Profile updated successfully!");
       navigation.goBack();
     } catch (error) {
-      // 🛠️ FIX: Replaced console.error with console.log to stop the development popup banner
+      // Use console.log for debug warnings to avoid full-screen popups in development
       console.log(
         "Update Error Debug Log:",
         error.response?.data || error.message,
@@ -282,7 +282,7 @@ export default function EditProfileScreen() {
               Change Password (Optional)
             </Text>
 
-            {/* 🛠️ FIX: Added independent toggle button inside Old Password input block */}
+            {/* Toggle visibility for current password */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>Old Password</Text>
               <View style={styles.passwordWrapper}>
@@ -306,7 +306,7 @@ export default function EditProfileScreen() {
               </View>
             </View>
 
-            {/* 🛠️ FIX: Added independent toggle button inside New Password input block */}
+            {/* Toggle visibility for new password */}
             <View style={styles.inputGroup}>
               <Text style={styles.label}>New Password</Text>
               <View style={styles.passwordWrapper}>

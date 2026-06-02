@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
 export default function MessageBubble({ message, isMine }) {
-  // Format the time safely
+  // Format timestamp string
   const formatTime = (dateString) => {
     if (!dateString) return '';
     const date = new Date(dateString);

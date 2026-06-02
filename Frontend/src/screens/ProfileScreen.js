@@ -142,7 +142,7 @@ export default function ProfileScreen({ navigation }) {
   const displayAvatar =
     localProfile?.profileUrl || "https://via.placeholder.com/150";
 
-  // 🔥 MOVED HEADER & TABS INTO A FUNCTION FOR ListHeaderComponent
+  // Layout configuration for flatlist header
   const renderListHeader = () => (
     <View>
       <View style={styles.header}>
@@ -226,7 +226,7 @@ export default function ProfileScreen({ navigation }) {
           </TouchableOpacity>
         </AdminOnly>
 
-        {/* 🔥 NEW: Professional Warning for Unverified Users */}
+        {/* Verification advisory notice */}
         {!localProfile?.verified && (
           <View style={styles.warningContainer}>
             <Ionicons
@@ -293,7 +293,7 @@ export default function ProfileScreen({ navigation }) {
         </View>
       ) : (
         <FlatList
-          ListHeaderComponent={renderListHeader} // 🔥 Attached the header to the list so they scroll together
+          ListHeaderComponent={renderListHeader} // Scrollable layout header
           data={activeTab === "posts" ? myPosts : myComments}
           keyExtractor={(item) => item._id}
           renderItem={
@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
   },
   adminPanelBtnText: { color: "#fff", fontSize: 15, fontWeight: "700" },
 
-  // 🔥 Warning Box Styles
+  // Warning Box Styles
   warningContainer: {
     flexDirection: "row",
     backgroundColor: "#FFFBEB",

@@ -22,7 +22,7 @@ export const getOnePost = async (req, res) => {
   }
 };
 
-// 🔥 FIXED: Added search parameter to natively query MongoDB for title/content
+// Query posts using search terms matched in title or content
 export const getAllPost = async (req, res) => {
   try {
     const { category, search } = req.query;
@@ -37,7 +37,7 @@ export const getAllPost = async (req, res) => {
         { title: { $regex: search, $options: "i" } },
         { content: { $regex: search, $options: "i" } },
       ];
-      query.anonymous = false; // Exclude anonymous posts from search results
+      query.anonymous = false; // Exclude anonymous posts from search
     }
 
     const posts = await Post.find(query)

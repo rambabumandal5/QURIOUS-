@@ -138,7 +138,7 @@ export default function HomeScreen({ navigation }) {
       <CustomHeader
         onMenuPress={() => setIsDrawerVisible(true)}
         onCreatePress={() => navigation.navigate("CreateScreen")}
-        onSearchPress={() => navigation.navigate("Search")} // <-- NEW LINE ADDED HERE
+        onSearchPress={() => navigation.navigate("Search")}
       />
 
       {loading ? (

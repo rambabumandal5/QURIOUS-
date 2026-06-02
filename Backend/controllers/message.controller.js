@@ -2,7 +2,7 @@ import { Conversation } from "../models/conversation.models.js";
 import { Message } from "../models/message.models.js";
 import { getReceiverSocketId, io } from "../socket/socket.js";
 
-// 1. Controller to handle sending messages
+// Send message to participant
 export const sendMessage = async (req, res) => {
   try {
     const { receiverId } = req.params;
@@ -35,7 +35,7 @@ export const sendMessage = async (req, res) => {
     conversation.lastMessage = newMessage._id;
     await conversation.save({ validateBeforeSave: false });
 
-    // 🔥 ADDED DEBUG LOGS
+    // Debug logging
     console.log("-----------------------------------------");
     console.log("📩 MESSAGE INITIATED!");
     console.log("Target Receiver ID:", String(receiverId));
@@ -62,23 +62,23 @@ export const sendMessage = async (req, res) => {
   }
 };
 
-// 2. Controller to get chat history
+// Get message history
 export const getMessages = async (req, res) => {
   try {
     const { targetUserId } = req.params;
     const currentUserId = req.user._id;
 
-    // Find the 1v1 room holding these two specific users
+    // Find conversation involving both participants
     const conversation = await Conversation.findOne({
       participants: { $all: [currentUserId, targetUserId] },
     });
 
-    // If they have never messaged before, don't throw an error; just send an empty array back
+    // Return empty list if no conversation exists yet
     if (!conversation) {
       return res.status(200).json({ messages: [] });
     }
 
-    // Pull every text bubble tied to this room's unique ID, ordered from oldest to newest
+    // Fetch messages for the conversation sorted chronologically
     const messages = await Message.find({
       conversationId: conversation._id,
     }).sort({ createdAt: 1 });
@@ -95,7 +95,7 @@ export const getMessages = async (req, res) => {
   }
 };
 
-// 🔥 3. NEW: Controller to get or create a conversation when clicking "Message" on a profile
+// Get or create conversation between two users
 export const getOrCreateConversation = async (req, res) => {
   try {
     const currentUserId = req.user._id;
@@ -105,17 +105,17 @@ export const getOrCreateConversation = async (req, res) => {
       return res.status(400).json({ message: "Target User ID is required" });
     }
 
-    // Check if conversation already exists between these two users
+    // Check if conversation already exists
     let conversation = await Conversation.findOne({
       participants: { $all: [currentUserId, targetUserId] },
     });
 
-    // If it exists, return it
+    // Return existing conversation if found
     if (conversation) {
       return res.status(200).json(conversation);
     }
 
-    // If it doesn't exist, create an empty one
+    // Initialize new conversation if none exists
     const newConversation = await Conversation.create({
       participants: [currentUserId, targetUserId],
     });

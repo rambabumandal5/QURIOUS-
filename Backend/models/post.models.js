@@ -27,7 +27,7 @@ const postSchema = new mongoose.Schema(
     },
     imageUrl: {
       type: String,
-      default: "", // Will hold the image link if user uploads one
+      default: "", // Image URL if an image was uploaded
     },
     likes: [
       {

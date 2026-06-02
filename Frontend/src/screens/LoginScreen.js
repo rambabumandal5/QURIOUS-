@@ -21,14 +21,14 @@ export default function LoginScreen({ navigation }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Local state to store the error message from the backend
+  // State to hold authentication error messages
   const [errorMessage, setErrorMessage] = useState("");
 
   const handleLogin = async () => {
-    // 1. Reset error text on a new login attempt
+    // Reset error state on login attempt
     setErrorMessage("");
 
-    // 2. Check for empty fields
+    // Validate input fields
     if (!email.trim() || !password.trim()) {
       setErrorMessage("Please enter both your email/username and password.");
       return;
@@ -36,10 +36,10 @@ export default function LoginScreen({ navigation }) {
 
     setIsLoading(true);
     try {
-      // 3. AuthContext catches its own API errors and returns an object
+      // Perform authentication request via login context
       const result = await login(email, password);
 
-      // 4. If login failed, set the error text below the password input
+      // Update error state if authentication fails
       if (result && result.success === false) {
         setErrorMessage(result.message);
       }
@@ -83,7 +83,7 @@ export default function LoginScreen({ navigation }) {
                   value={email}
                   onChangeText={(text) => {
                     setEmail(text);
-                    if (errorMessage) setErrorMessage(""); // Clear error when typing
+                    if (errorMessage) setErrorMessage(""); // Clear error on input
                   }}
                 />
               </View>
@@ -106,7 +106,7 @@ export default function LoginScreen({ navigation }) {
                   value={password}
                   onChangeText={(text) => {
                     setPassword(text);
-                    if (errorMessage) setErrorMessage(""); // Clear error when typing
+                    if (errorMessage) setErrorMessage(""); // Clear error on input
                   }}
                 />
                 <TouchableOpacity

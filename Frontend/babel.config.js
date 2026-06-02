@@ -3,8 +3,8 @@ module.exports = function (api) {
   return {
     presets: ['babel-preset-expo'],
     plugins: [
-      // ... your other plugins (like nativewind/babel if using it)
-      'react-native-worklets/plugin', // ⚠️ This MUST be the last item in the array
+      // Add other plugins here
+      'react-native-worklets/plugin', // The worklets plugin must be the last item in the array
     ],
   };
 };

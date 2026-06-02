@@ -46,7 +46,7 @@ export default function ChatListScreen() {
   useEffect(() => {
     if (isFocused) {
       fetchFollowedUsers(true);
-      setSearchQuery(""); // Clear search when returning to screen
+      setSearchQuery(""); // Clear search query on focus
     }
   }, [isFocused]);
 
@@ -75,7 +75,7 @@ export default function ChatListScreen() {
     }
   };
 
-  // UX Improvement: Filter users based on search input
+  // Filter users by name or username search term
   const filteredUsers = useMemo(() => {
     if (!searchQuery.trim()) return followedUsers;
     return followedUsers.filter(
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   chatRowPressed: {
-    backgroundColor: "#F9FAFB", // Smooth native-feeling highlight on tap
+    backgroundColor: "#F9FAFB", // Background color on press
   },
   avatarContainer: {
     marginRight: 16,
@@ -343,7 +343,7 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: "#EFF6FF", // Soft blue background for the icon
+    backgroundColor: "#EFF6FF", // Icon wrapper background
     justifyContent: "center",
     alignItems: "center",
     marginBottom: 20,

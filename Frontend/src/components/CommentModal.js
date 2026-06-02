@@ -346,7 +346,7 @@ export default function CommentModal({
                 const handleProfileClick = () => {
                   if (isUserPurged) return;
 
-                  // Close the modal before navigating
+                  // Close modal prior to navigation
                   onClose();
 
                   setTimeout(() => {
@@ -357,7 +357,7 @@ export default function CommentModal({
                         userName: item.user.userName,
                       });
                     }
-                  }, 150); // The slight delay ensures the modal closing animation starts smoothly
+                  }, 150); // Small delay to allow close animation to complete
                 };
 
                 return (
@@ -417,7 +417,7 @@ export default function CommentModal({
                               {displayUserName}
                             </Text>
 
-                            {/* 🔥 Admin Badge */}
+                            {/* Admin Badge */}
                             {!isUserPurged &&
                               item.user?.accountType === "admin" && (
                                 <View style={styles.adminBadgeComment}>
@@ -437,7 +437,7 @@ export default function CommentModal({
                                 </View>
                               )}
 
-                            {/* 🔥 Verified Tick (Only shows if verified AND not an admin) */}
+                            {/* Verified Tick (Only shows if verified and not an admin) */}
                             {isVerified &&
                               !isUserPurged &&
                               item.user?.accountType !== "admin" && (
@@ -742,7 +742,7 @@ const styles = StyleSheet.create({
   adminBadgeComment: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#7C3AED", // Distinct deep purple
+    backgroundColor: "#7C3AED", // Admin brand color
     paddingHorizontal: 4,
     paddingVertical: 1.5,
     borderRadius: 4,

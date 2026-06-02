@@ -6,27 +6,27 @@ export const createComment = async (req, res) => {
   try {
     const { userId } = req;
 
-    // 🔥 CRITICAL FIX 1: We must destructure exactly "ParentcommentId" (Capital P) to match your route!
+    // Support both URL parameter casing configurations
     const { postId, ParentcommentId } = req.params;
 
-    // 🔥 CRITICAL FIX 2: We also pull from req.body as a bulletproof backup
+    // Fetch parameters from body as fallback
     const { content, parentComment, commentId } = req.body;
 
     if (!content || !postId) {
       return res.status(400).json({ message: "Missing content or post ID" });
     }
 
-    // 🔥 CRITICAL FIX 3: Combine all possible ways the ID could have been sent
+    // Determine parent comment ID from available fields
     const finalParentId = ParentcommentId || parentComment || commentId || null;
 
     const newComment = await Comment.create({
       user: userId,
-      parentComment: finalParentId, // It will finally save the ID here!
+      parentComment: finalParentId,
       post: postId,
       content,
     });
 
-    // Populate the user AND the parentComment so the frontend has the full tree
+    // Populate user details and parent comment hierarchy
     const populatedComment = await Comment.findById(newComment._id)
       .populate("user", "userName profileUrl accountType")
       .populate("parentComment");
@@ -71,13 +71,11 @@ export const getComment = async (req, res) => {
   }
 };
 
-// controllers/comment.controller.js
-
 export const getAllComment = async (req, res) => {
   try {
     const { postId } = req.params;
 
-    // 🔥 THE FIX: Added "verified accountType" to the populate string
+    // Include verification status and account type in user payload
     const comments = await Comment.find({ post: postId })
       .populate("user", "name userName profileUrl verified accountType")
       .sort({ createdAt: 1 });
@@ -113,7 +111,6 @@ export const editComment = async (req, res) => {
     const { commentId } = req.params;
     const { content } = req.body;
 
-    // Removed postId check as it isn't utilized in the database query
     if (!content || !commentId) {
       return res
         .status(400)
@@ -148,13 +145,13 @@ export const deleteComment = async (req, res) => {
   try {
     const { commentId } = req.params;
 
-    // 1. Find the comment
+    // Retrieve the target comment
     const comment = await Comment.findById(commentId);
     if (!comment) {
       return res.status(404).json({ message: "Comment not found" });
     }
 
-    // 🔥 FIX: Allow deletion if the user is the author OR an admin
+    // Check authorization: author or administrator role required
     const isAuthor = comment.user.toString() === req.user._id.toString();
     const isAdmin = req.user.accountType === "admin";
 
@@ -164,12 +161,11 @@ export const deleteComment = async (req, res) => {
       });
     }
 
-    // 2. Delete the comment
+    // Delete comment record
     await Comment.findByIdAndDelete(commentId);
 
-    // 3. Remove the comment ID from the parent Post array
+    // Remove comment reference from parent post
     if (comment.post) {
-      // Assuming you imported Post model at the top of this file
       await Post.findByIdAndUpdate(comment.post, {
         $pull: { comments: commentId },
       });

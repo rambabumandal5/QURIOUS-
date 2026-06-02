@@ -298,7 +298,7 @@ export default function PostCard({
                 {authorName}
               </Text>
 
-              {/* 🔥 NEW: Admin Badge Logic */}
+              {/* Admin Badge Logic */}
               {!post.anonymous && post.user?.accountType === "admin" && (
                 <View style={styles.adminBadgeFeed}>
                   <Ionicons name="hammer" size={10} color="#fff" />
@@ -309,7 +309,7 @@ export default function PostCard({
               {/* Existing Verified Badge */}
               {!post.anonymous &&
                 post.user &&
-                post.user.accountType !== "admin" && // Optional: hide normal verified badge if they are admin
+                post.user.accountType !== "admin" && // Hide verified badge if admin
                 (post.user.verified === true ? (
                   <View style={styles.verifiedBadgeFeed}>
                     <Ionicons name="checkmark-circle" size={11} color="#fff" />
@@ -690,11 +690,11 @@ const styles = StyleSheet.create({
     maxWidth: 120,
   },
 
-  // 🔥 NEW: Admin Badge Styles
+  // Admin Badge Styles
   adminBadgeFeed: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#7C3AED", // Distinct deep purple
+    backgroundColor: "#7C3AED", // Admin theme color
     paddingHorizontal: 5,
     paddingVertical: 2,
     borderRadius: 6,

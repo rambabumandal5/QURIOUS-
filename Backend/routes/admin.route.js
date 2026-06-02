@@ -26,9 +26,7 @@ import { getReport } from "../controllers/report.controller.js";
 
 const adminRouter = express.Router();
 
-// ==========================================
-// POSTS ADMINISTRATION
-// ==========================================
+// Posts Administration
 adminRouter.get("/getAllPosts", verifyJWT, adminMiddleware, getAllPost);
 
 adminRouter.get(
@@ -53,9 +51,7 @@ adminRouter.post(
   uploadPost,
 );
 
-// ==========================================
-// USER ADMINISTRATION
-// ==========================================
+// User Administration
 adminRouter.get("/getAllUser", verifyJWT, adminMiddleware, getAllUsers);
 
 adminRouter.get(
@@ -79,8 +75,7 @@ adminRouter.delete(
   deleteUserProfile,
 );
 
-// Add to admin.route.js (under USER ADMINISTRATION)
-import { getPendingVerifications } from "../controllers/admin.controller.js"; // don't forget to import it!
+import { getPendingVerifications } from "../controllers/admin.controller.js";
 
 adminRouter.get(
   "/pendingVerifications",
@@ -89,9 +84,7 @@ adminRouter.get(
   getPendingVerifications
 );
 
-// ==========================================
-// REPORT ADMINISTRATION
-// ==========================================
+// Report Administration
 adminRouter.get("/allReports", verifyJWT, adminMiddleware, getAllReports);
 adminRouter.get("/view/:reportId", verifyJWT, adminMiddleware, getReport);
 
@@ -102,9 +95,7 @@ adminRouter.put(
   resolvedReport,
 );
 
-// ==========================================
-// COMMENT ADMINISTRATION
-// ==========================================
+// Comment Administration
 adminRouter.get(
   "/getAllComments/:postId",
   verifyJWT,

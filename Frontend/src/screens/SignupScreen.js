@@ -29,15 +29,15 @@ export default function SignupScreen({ navigation }) {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
-  // Email Validation Regex
+  // Helper to validate email formatting
   const isValidEmail = (emailText) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(emailText);
   };
 
-  // Password Strength Regex
+  // Helper to validate password complexity
   const isStrongPassword = (pass) => {
-    // Requires min 8 chars, 1 uppercase, 1 lowercase, 1 number, 1 special character
+    // Requires at least 8 characters, an uppercase letter, a lowercase letter, a number, and a special character
     const passwordRegex =
       /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
     return passwordRegex.test(pass);
@@ -62,7 +62,7 @@ export default function SignupScreen({ navigation }) {
         let mimeType = file.mimeType || "application/pdf";
         let extension = mimeType.split("/")[1] || "pdf";
 
-        // Clean up common mime type naming issues
+        // Clean up file extensions based on mime type
         if (extension === "jpeg") extension = "jpg";
         if (
           extension ===
@@ -86,7 +86,7 @@ export default function SignupScreen({ navigation }) {
   };
 
   const handleSignup = async () => {
-    // 1. Check for missing fields (Profession is now required)
+    // Validate that mandatory fields are filled
     if (
       !name.trim() ||
       !username.trim() ||
@@ -101,7 +101,7 @@ export default function SignupScreen({ navigation }) {
       return;
     }
 
-    // 2. Validate Email Format
+    // Validate email format
     if (!isValidEmail(email.trim())) {
       Alert.alert(
         "Invalid Email",
@@ -110,7 +110,7 @@ export default function SignupScreen({ navigation }) {
       return;
     }
 
-    // 3. Validate Password Strength
+    // Validate password strength
     if (!isStrongPassword(password)) {
       Alert.alert(
         "Weak Password",
@@ -119,7 +119,7 @@ export default function SignupScreen({ navigation }) {
       return;
     }
 
-    // 4. Validate Document Upload (Now Required)
+    // Ensure professional verification document is uploaded
     if (!proofDocument) {
       Alert.alert(
         "Verification Required",

@@ -1,12 +1,12 @@
 import { promises as dnsPromises } from "node:dns";
 dnsPromises.setServers(["1.1.1.1", "8.8.8.8"]);
 
-import "dotenv/config"; // Initializes environment variables immediately
+import "dotenv/config"; // Initialize environment variables
 import express from "express";
 import cors from "cors";
 import connect from "./config/db.config.js";
 
-// ⚙️ Standardized to lowercase "./routes/" to avoid Linux deployment crashes
+// Use lowercase route imports to ensure compatibility across operating systems
 import Userrouter from "./routes/user.routes.js";
 import postRouter from "./routes/post.route.js";
 import commentRouter from "./routes/comment.route.js";
@@ -18,12 +18,12 @@ import messageRouter from "./routes/message.routes.js";
 
 import { app, server } from "./socket/socket.js";
 
-// Global Middleware
-app.use(cors()); // Protects and handles cross-origin requests for HTTP API endpoints
+// Global middleware
+app.use(cors()); // Enable CORS for API requests
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// API Routes
+// API routes
 app.use("/api/user", Userrouter);
 app.use("/api/post", postRouter);
 app.use("/api/comment", commentRouter);
@@ -44,6 +44,6 @@ server.listen(PORT, () => {
     })
     .catch((err) => {
       console.log(`❌ Server start failed:`, err.message);
-      process.exit(1); // Kill the thread if the core database link is broken
+      process.exit(1); // Exit if database connection fails
     });
 });

@@ -15,14 +15,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import api from "../services/api";
 
-// Guard navigation context
+// Verify active user context
 import { AuthContext } from "../context/AuthContext";
 
 export default function AdminDashboardScreen() {
   const navigation = useNavigation();
   const { isAdmin, loading: authLoading } = useContext(AuthContext);
 
-  const [activeTab, setActiveTab] = useState("reports"); // 'reports', 'verifications', or 'users'
+  const [activeTab, setActiveTab] = useState("reports"); // Current active administrative tab
   const [reports, setReports] = useState([]);
   const [verifications, setVerifications] = useState([]);
   const [allUsers, setAllUsers] = useState([]);
@@ -30,7 +30,7 @@ export default function AdminDashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Security Interceptor Rule
+  // Check administrative privileges
   useEffect(() => {
     if (authLoading) return;
 
@@ -78,7 +78,7 @@ export default function AdminDashboardScreen() {
     fetchData();
   };
 
-  // Guard loading layout during authorization cycles
+  // Display loader while user verification is in progress
   if (authLoading || !isAdmin) {
     return (
       <View style={styles.center}>
@@ -87,14 +87,12 @@ export default function AdminDashboardScreen() {
     );
   }
 
-  // ==============================
-  // 1. REPORT LOGIC (FIXED FOR RAW OBJECTIDS)
-  // ==============================
+  // 1. Report logic
   const handleViewTarget = async (item) => {
     const isComment =
       item.type === "Comment" || item.type?.toLowerCase() === "comment";
 
-    // Safely capture target ID whether it is a raw string ObjectId or a populated object
+    // Retrieve the target ID from target object
     const targetId =
       typeof item.typeId === "object" && item.typeId !== null
         ? item.typeId._id
@@ -117,7 +115,7 @@ export default function AdminDashboardScreen() {
       if (isComment) {
         highlightCommentId = targetId;
 
-        // If backend populated it, look for parent post
+        // If target is populated, locate its parent post
         if (
           item.typeId &&
           typeof item.typeId === "object" &&
@@ -126,7 +124,7 @@ export default function AdminDashboardScreen() {
           finalPostId = item.typeId.post._id || item.typeId.post;
         }
 
-        // Fallback: Fetch comment directly from backend to extract the missing parent post ID link
+        // Fallback: Fetch comment from backend to find the parent post
         if (!finalPostId) {
           const response = await api.get(`/comment/getComment/${targetId}`);
           const commentData = response.data.comment || response.data;
@@ -138,7 +136,7 @@ export default function AdminDashboardScreen() {
           }
         }
       } else {
-        // Direct Post Report: targetId is the exact target post pointer
+        // If target is a post, set the post ID directly
         finalPostId = targetId;
       }
     } catch (err) {
@@ -155,7 +153,7 @@ export default function AdminDashboardScreen() {
       return;
     }
 
-    // Safely route to the single post display layer
+    // Navigate to single post view
     navigation.navigate("SinglePostScreen", {
       postId: finalPostId,
       highlightCommentId,
@@ -191,9 +189,7 @@ export default function AdminDashboardScreen() {
     );
   };
 
-  // ==============================
-  // 2. VERIFICATION LOGIC
-  // ==============================
+  // 2. Verification logic
   const handleApproveVerification = (userId, userName) => {
     Alert.alert(
       "Approve User",
@@ -235,26 +231,20 @@ export default function AdminDashboardScreen() {
     try {
       let sanitizedUrl = url.trim();
 
-      // Force HTTPS for mobile security policies
-      if (sanitizedUrl.startsWith("http://")) {
-        sanitizedUrl = sanitizedUrl.replace("http://", "https://");
-      }
-
-      // 🌟 THE CLOUDINARY MAGIC TRICK 🌟
-      // If it's a PDF hosted on Cloudinary, we ask Cloudinary to convert it into a PNG image on the fly.
+      // Convert Cloudinary PDF links to PNG images for preview support
       if (
         sanitizedUrl.toLowerCase().endsWith(".pdf") &&
         sanitizedUrl.includes("cloudinary.com")
       ) {
         sanitizedUrl = sanitizedUrl.replace(/\.pdf$/i, ".png");
       } else {
-        // It's already an image, just ensure spaces are encoded safely
+        // Encode spaces and special characters in URL
         sanitizedUrl = encodeURI(sanitizedUrl);
       }
 
       console.log("Launching Cloudinary Rendered Stream:", sanitizedUrl);
 
-      // Open the image cleanly in the native browser
+      // Open the document URL in default browser
       await Linking.openURL(sanitizedUrl);
     } catch (err) {
       Alert.alert(
@@ -264,9 +254,7 @@ export default function AdminDashboardScreen() {
       console.error("Native system linking error:", err);
     }
   };
-  // ==============================
-  // 3. USER MANAGEMENT LOGIC
-  // ==============================
+  // 3. User management logic
   const handleDeleteUser = (userId, userName, accountType) => {
     if (accountType === "admin") {
       Alert.alert("Action Denied", "Cannot delete administrative accounts.");
@@ -301,9 +289,7 @@ export default function AdminDashboardScreen() {
     );
   };
 
-  // ==============================
-  // RENDERERS
-  // ==============================
+  // Render methods
   const renderReportItem = ({ item }) => (
     <View style={styles.card}>
       <View style={styles.cardHeader}>

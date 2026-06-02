@@ -10,7 +10,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createStackNavigator } from "@react-navigation/stack";
 import { Ionicons } from "@expo/vector-icons";
 
-// Import screens
+// Screens
 import HomeScreen from "../screens/HomeScreen";
 import ProfileScreen from "../screens/ProfileScreen";
 import EditProfileScreen from "../screens/EditProfileScreen";
@@ -150,7 +150,7 @@ export default function BottomTabNavigator() {
       />
       <RootStack.Screen name="SinglePostScreen" component={SinglePostScreen} />
 
-      {/* 🔥 Admin Dashboard with Bulletproof Header Fix */}
+      {/* Admin Dashboard Screen configuration */}
       <RootStack.Screen
         name="AdminDashboardScreen"
         component={AdminDashboardScreen}
@@ -167,7 +167,7 @@ export default function BottomTabNavigator() {
             color: "#0F172A",
             fontSize: 18,
           },
-          // This forces an icon-only back button
+          // Force icon-only back button
           headerLeft: () => (
             <TouchableOpacity
               activeOpacity={0.7}

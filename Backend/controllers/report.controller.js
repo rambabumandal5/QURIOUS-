@@ -3,7 +3,7 @@ import { Post } from "../models/post.models.js";
 import mongoose from "mongoose";
 export const createReport = async (req, res) => {
   try {
-    // FIX: Safely extract userId from wherever your verifyJWT middleware attaches it
+    // Extract the user ID from the request object
     const userId = req.userId || req.user?._id || req.user?.id;
     const { type, typeId } = req.params;
     const { reason, description } = req.body;
@@ -25,7 +25,7 @@ export const createReport = async (req, res) => {
         .json({ message: "You have already reported this item" });
     }
 
-    // FIX: Normalizes 'post' to 'Post' to prevent database Schema validation crashes
+    // Capitalize the first letter of the type string to match schema definition
     const normalizedType = type.charAt(0).toUpperCase() + type.slice(1);
 
     const newReport = await Report.create({

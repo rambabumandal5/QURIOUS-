@@ -8,7 +8,7 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Optimized to fetch both items simultaneously
+  // Fetch user token and data concurrently
   const checkLoginStatus = async () => {
     try {
       const [[, userToken], [, userData]] = await AsyncStorage.multiGet([
@@ -42,7 +42,7 @@ export const AuthProvider = ({ children }) => {
       const response = await api.post("/user/signin", payload);
       const { activeToken, userData } = response.data;
 
-      // Save in parallel
+      // Store token and user data in storage
       await Promise.all([
         AsyncStorage.setItem("userToken", activeToken),
         AsyncStorage.setItem("userData", JSON.stringify(userData)),

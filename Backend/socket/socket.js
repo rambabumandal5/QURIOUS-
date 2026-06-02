@@ -8,7 +8,7 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
   cors: {
-    origin: "*", // Add your Frontend URLs here
+    origin: "*", // Configure allowed origins as needed
     methods: ["GET", "POST", "PUT", "DELETE"],
   },
 });
@@ -16,7 +16,7 @@ const io = new Server(server, {
 const userSocketMap = {};
 
 export const getReceiverSocketId = (receiverId) => {
-  // 🚨 FIXED: Force String to prevent MongoDB ObjectId mismatches!
+  // Cast ID to string to avoid MongoDB ObjectId type mismatches
   return userSocketMap[String(receiverId)];
 };
 
@@ -27,7 +27,7 @@ io.on("connection", (socket) => {
   console.log(`👤 User ID mapped: ${userId}`);
 
   if (userId && userId !== "undefined") {
-    // 🚨 FIXED: Map using String
+    // Map the socket ID using string format of the user ID
     userSocketMap[String(userId)] = socket.id;
   }
 
@@ -36,7 +36,7 @@ io.on("connection", (socket) => {
   socket.on("disconnect", () => {
     console.log(`🔌 Client disconnected. Session ID: ${socket.id}`);
     if (userId) {
-      // 🚨 FIXED: Delete using String
+      // Remove user mapping upon disconnection
       delete userSocketMap[String(userId)];
     }
 

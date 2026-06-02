@@ -198,13 +198,12 @@ export const resolvedReport = async (req, res) => {
   }
 };
 
-// Add to admin.controller.js
 export const getPendingVerifications = async (req, res) => {
   try {
     const pendingUsers = await User.find({
       verified: false,
-      verificationDoc: { $ne: "" }, // Only get users who actually uploaded a doc
-    }).select("-password -refreshToken"); // Exclude sensitive data
+      verificationDoc: { $ne: "" }, // Filter users who have uploaded documents
+    }).select("-password -refreshToken"); // Exclude credentials from the result
 
     return res.status(200).json({
       message: "Pending verifications fetched successfully",

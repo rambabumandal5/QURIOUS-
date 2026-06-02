@@ -45,7 +45,7 @@ export default function SinglePostScreen() {
   const { user } = useContext(AuthContext);
   const { postId, highlightCommentId } = route.params || {};
 
-  // Create a ref for the FlatList to enable programmatic scrolling
+  // Reference for scrolling flatlist programmatically
   const flatListRef = useRef(null);
 
   const [post, setPost] = useState(null);
@@ -137,7 +137,7 @@ export default function SinglePostScreen() {
     init();
   }, [postId]);
 
-  // Handle auto-scrolling to the targeted comment for Admins
+  // Scroll automatically to reported comment for administrators
   useEffect(() => {
     if (isAdmin && highlightCommentId && processedComments.length > 0) {
       const targetIndex = processedComments.findIndex(
@@ -145,12 +145,12 @@ export default function SinglePostScreen() {
       );
 
       if (targetIndex !== -1) {
-        // Short timeout allows the thread to finish rendering layout before scrolling
+        // Allow thread layout calculation to complete before scrolling
         setTimeout(() => {
           flatListRef.current?.scrollToIndex({
             index: targetIndex,
             animated: true,
-            viewPosition: 0.3, // Positions targeted comment comfortably near view-center
+            viewPosition: 0.3, // Center target comment in view
           });
         }, 500);
       }
@@ -163,7 +163,7 @@ export default function SinglePostScreen() {
     if (user?._id === targetUser._id) {
       navigation.navigate("ProfileScreen");
     } else {
-      // Correctly route to OtherUserProfileScreen
+      // Navigate to user profile
       navigation.navigate("OtherUserProfileScreen", {
         userName: targetUser.userName,
       });
@@ -500,7 +500,7 @@ export default function SinglePostScreen() {
     const isCommentOwner =
       user?._id && item.user?._id && user._id === item.user._id;
 
-    // Strict validation to verify if this specific card should render with admin highlight
+    // Check if comment is target of administration review
     const shouldHighlight =
       isAdmin &&
       highlightCommentId &&
@@ -723,7 +723,7 @@ export default function SinglePostScreen() {
             </Text>
           }
           keyboardShouldPersistTaps="handled"
-          // Failsafe layout index handler (prevents crashes if FlatList hasn't fully drawn layouts)
+          // Fallback scrolling handler for initial layout renders
           onScrollToIndexFailed={(info) => {
             const wait = new Promise((resolve) => setTimeout(resolve, 200));
             wait.then(() => {
@@ -974,15 +974,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
 
-  // Professional Graded Administration System Design Styles
+  // Administration highlight styles
   adminHighlightedComment: {
-    backgroundColor: "#FFF5F5", // Light premium micro-crimson canvas fill
-    borderColor: "#FCA5A5", // Refined light red borders
+    backgroundColor: "#FFF5F5", // Background fill
+    borderColor: "#FCA5A5", // Border color
     borderWidth: 1,
-    borderLeftWidth: 5, // Bold asymmetrical left accent indicator line
-    borderLeftColor: "#EF4444", // Vivid system alert warning color
+    borderLeftWidth: 5, // Left accent line width
+    borderLeftColor: "#EF4444", // Accent color
     borderRadius: 8,
-    marginHorizontal: 12, // Clear spatial insulation from rest of feed
+    marginHorizontal: 12, // Margins
     marginVertical: 6,
     paddingVertical: 12,
     paddingHorizontal: 12,

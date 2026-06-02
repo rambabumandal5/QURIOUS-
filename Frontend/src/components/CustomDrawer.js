@@ -10,7 +10,7 @@ import {
   ScrollView,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useNavigation } from "@react-navigation/native"; // 🌟 Import navigation hook
+import { useNavigation } from "@react-navigation/native";
 import { AuthContext } from "../context/AuthContext";
 
 const { width } = Dimensions.get("window");
@@ -22,9 +22,9 @@ export default function CustomDrawer({
   onSelectCategory,
 }) {
   const { user } = useContext(AuthContext);
-  const navigation = useNavigation(); // 🌟 Initialize navigation
+  const navigation = useNavigation();
 
-  // Trending option has been removed from this list
+  // Categories list
   const categories = [
     { name: "All", icon: "grid-outline" },
     { name: "Social", icon: "people-outline" },
@@ -32,7 +32,7 @@ export default function CustomDrawer({
     { name: "Education", icon: "school-outline" },
   ];
 
-  // Secure dynamic fallback avatar images
+  // Use a fallback avatar image if user profile URL is empty
   const initialAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(
     user?.name || "User",
   )}&background=0088cc&color=fff&size=150`;
@@ -41,11 +41,11 @@ export default function CustomDrawer({
       ? user.profileUrl
       : initialAvatar;
 
-  // 🌟 Handles closing the drawer panel and routing to Profile
+  // Handle profile press and close drawer
   const handleProfilePress = () => {
-    onClose(); // Seamlessly close the modal layout overlay
+    onClose(); // Close the modal overlay
 
-    // Adjust target string to match your exact Tab/Stack screen naming (e.g. "ProfileScreen", "Profile", or "YouTab")
+    // Navigate to profile screen
     navigation.navigate("YouTab");
   };
 
@@ -66,7 +66,7 @@ export default function CustomDrawer({
 
         {/* Sliding Menu Panel */}
         <View style={styles.drawer}>
-          {/* USER PROFILE CARD HEADER (NOW CLICKABLE 🌟) */}
+          {/* User profile card header */}
           <TouchableOpacity
             style={styles.profileHeaderCard}
             onPress={handleProfilePress}

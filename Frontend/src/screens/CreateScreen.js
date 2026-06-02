@@ -63,7 +63,7 @@ export default function CreateScreen({ navigation }) {
         formData.append("postImage", { uri: image, name: filename, type });
       }
 
-      // Your api.js interceptor automatically handles the Bearer token authorization header!
+      // The API interceptor attaches the authorization header automatically
       await api.post("/post/upload", formData, {
         headers: {
           "Content-Type": "multipart/form-data",

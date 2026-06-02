@@ -4,11 +4,11 @@ import { View, ActivityIndicator } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { createStackNavigator } from "@react-navigation/stack";
 
-// Import contexts
+// Context providers
 import { AuthProvider, AuthContext } from "./src/context/AuthContext";
 import { SocketProvider } from "./src/context/SocketContext";
 
-// Import Screens
+// Screen components
 import BottomTabNavigator from "./src/navigation/BottomTabNavigator";
 import SearchScreen from "./src/screens/SearchScreen";
 import LoginScreen from "./src/screens/LoginScreen";
@@ -16,7 +16,7 @@ import SignupScreen from "./src/screens/SignupScreen";
 import ChatListScreen from "./src/screens/ChatListScreen";
 import ChatScreen from "./src/screens/ChatScreen";
 import ProfileScreen from "./src/screens/ProfileScreen";
-import OtherUserProfileScreen from "./src/screens/OtherUserProfileScreen"; // <-- ADDED THIS IMPORT
+import OtherUserProfileScreen from "./src/screens/OtherUserProfileScreen";
 
 const Stack = createStackNavigator();
 function RootNavigator() {

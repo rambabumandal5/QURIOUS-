@@ -186,12 +186,12 @@ export const getUserProfile = async (req, res) => {
   }
 };
 
-// 🔥 FIXED: Combined query logic so Mongoose doesn't return empty results
+// Retrieve list of users based on search query
 export const getAllUsers = async (req, res) => {
   try {
     const { search } = req.query;
 
-    // Always start by excluding the current user
+    // Exclude the current user from query results
     let query = { _id: { $ne: req.userId } };
 
     if (search) {

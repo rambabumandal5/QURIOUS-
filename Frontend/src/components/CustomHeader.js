@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
     borderBottomColor: "#f3f4f6",
   },
   sideContainer: {
-    // Giving both sides a fixed width ensures the title stays exactly in the center
+    // Set fixed width to keep title centered
     minWidth: 70,
   },
   rightActions: {

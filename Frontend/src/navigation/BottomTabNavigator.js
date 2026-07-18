@@ -77,7 +77,7 @@ const PaytmTabButton = ({ children, onPress, accessibilityState }) => {
         {children}
       </Animated.View>
     </TouchableOpacity>
-  );
+  );``
 };
 
 function MainTabNavigator() {

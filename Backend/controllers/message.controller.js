@@ -37,16 +37,16 @@ export const sendMessage = async (req, res) => {
 
     // Debug logging
     console.log("-----------------------------------------");
-    console.log("📩 MESSAGE INITIATED!");
+    console.log("MESSAGE INITIATED!");
     console.log("Target Receiver ID:", String(receiverId));
 
     const receiverSocketId = getReceiverSocketId(receiverId);
 
     if (receiverSocketId) {
-      console.log("✅ MATCH FOUND! Emitting to socket:", receiverSocketId);
+      console.log("MATCH FOUND! Emitting to socket:", receiverSocketId);
       io.to(receiverSocketId).emit("newMessage", newMessage);
     } else {
-      console.log("❌ NO MATCH FOUND! Receiver is offline or ID mismatch.");
+      console.log("NO MATCH FOUND! Receiver is offline or ID mismatch.");
     }
     console.log("-----------------------------------------");
 

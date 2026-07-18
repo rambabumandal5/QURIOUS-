@@ -21,10 +21,10 @@ export const getReceiverSocketId = (receiverId) => {
 };
 
 io.on("connection", (socket) => {
-  console.log(`📡 A client connected. Socket Session ID: ${socket.id}`);
+  console.log(`A client connected. Socket Session ID: ${socket.id}`);
 
   const userId = socket.handshake.query.userId;
-  console.log(`👤 User ID mapped: ${userId}`);
+  console.log(`User ID mapped: ${userId}`);
 
   if (userId && userId !== "undefined") {
     // Map the socket ID using string format of the user ID
@@ -34,7 +34,7 @@ io.on("connection", (socket) => {
   io.emit("getOnlineUsers", Object.keys(userSocketMap));
 
   socket.on("disconnect", () => {
-    console.log(`🔌 Client disconnected. Session ID: ${socket.id}`);
+    console.log(`Client disconnected. Session ID: ${socket.id}`);
     if (userId) {
       // Remove user mapping upon disconnection
       delete userSocketMap[String(userId)];

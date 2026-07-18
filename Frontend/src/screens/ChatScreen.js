@@ -82,15 +82,15 @@ export default function ChatScreen({ route, navigation }) {
     });
 
     socket.on("connect", () => {
-      console.log("✅ Socket Connected successfully! Session ID:", socket.id);
+      console.log("Socket Connected successfully! Session ID:", socket.id);
     });
 
     socket.on("connect_error", (error) => {
-      console.log("❌ Socket Connection Error:", error.message);
+      console.log("Socket Connection Error:", error.message);
     });
 
     socket.on("newMessage", (newMessage) => {
-      console.log("📨 Live socket message received:", newMessage);
+      console.log("Live socket message received:", newMessage);
 
       if (String(newMessage.sender) === String(activeTargetId)) {
         setMessages((prev) => [...prev, newMessage]);

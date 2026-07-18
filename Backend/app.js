@@ -39,11 +39,11 @@ server.listen(PORT, () => {
   connect()
     .then(() => {
       console.log(
-        `⚙️  Server and WebSockets started cleanly at port: ${PORT}`,
+        `Server and WebSockets started cleanly at port: ${PORT}`,
       );
     })
     .catch((err) => {
-      console.log(`❌ Server start failed:`, err.message);
+      console.log(`Server start failed:`, err.message);
       process.exit(1); // Exit if database connection fails
     });
 });
